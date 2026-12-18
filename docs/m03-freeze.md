@@ -26,4 +26,4 @@
 
 1. 独立构建 BSCANE2 USER2 小工程，仿真验证 Capture、Shift、Update、复位和链未选中时不写入。用批处理重建，保留主工程。
 2. 按 [M02 调试计划](m02-review.md) 实测板载 FT232HL，记录 VID/PID、IR/DR、TCK 和重复读写。先验证原生下载，再释放 Vivado 目标，由 OpenOCD 扫描，最后交还 Vivado 复下载。
-3. M04.3 替换为双 USER 寄存器与模拟 DMI，测 busy、复位和跨域。当前 USB 枚举未见 FT232HL。可继续离线准备，正式 CPU 功能 RTL 仍须先通过 M04.1–3 实物门槛。
+3. M04.3 替换为双 USER 寄存器与模拟 DMI，测 busy、复位和跨域。2026-12-19 已完成 [M04.1–2 实板验证](m04-bscan.md)。正式 CPU 功能 RTL 仍须先通过 M04.1–3 实物门槛。

@@ -4,7 +4,7 @@
 
 [工程路线](docs/roadmap.md) · [系统架构](docs/architecture.md) · [M03 冻结清单](docs/m03-freeze.md) · [地址映射](docs/memory-map.md)
 
-当前已完成架构冻结。仓库包含接口定义、验证样例和初始 Vivado 工程，尚无完整 CPU 或可上板的 SoC。下一阶段为 M04.1 独立 BSCAN 验证。
+[单链测试](docs/m04-bscan.md)和[双链 DTM](docs/m04-dtm.md)已完成实板验证。[裸机工具](docs/m04-firmware.md)可生成镜像。[存储和互连](docs/m05-fabric.md)已通过功能仿真和 100 MHz 独立时序验证，整核集成后需复测。主 XPR 仍是初始工程，实验使用独立批处理构建。
 
 ## 离线检查
 
@@ -12,6 +12,10 @@
 
 ```sh
 sh tools/check_m03.sh
+sh tools/check_firmware.sh
+sh tools/check_memory.sh
+sh tools/check_bus.sh
+sh tools/check_fabric.sh
 ```
 
 另可在已加载 Vivado 环境的终端运行乘法器独立综合。开发环境使用 Vivado 2025.2.1。

@@ -23,6 +23,9 @@ def generate(cfg):
     end = 0
     for name, (base, size, desc) in sorted(regions.items(), key=lambda item: item[1][0]):
         check(end <= base and size > 0 and (base | size) % 4096 == 0, name)
+        if name in ('MAIN_RAM', 'BOOT_ROM', 'BOOT_RAM'):
+            check(size & (size - 1) == 0 and base % size == 0,
+                  f'{name}: high-bit decode requires aligned power-of-two memory')
         end = base + size
         check(end <= 2**32 and not base <= 0x20000000 < end, name)
         const[name+'_BASE'] = base
