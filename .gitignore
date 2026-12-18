@@ -1,0 +1,33 @@
+# Vivado local state and build products. Keep .xpr, .srcs and constraints.
+.Xil/
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.jou
+*.log
+*.str
+*.dcp
+*.bit
+*.ltx
+*.wdb
+xsim.dir/
+webtalk*.xml
+webtalk*.html
+
+# Simulation and software build output
+/build/
+obj_dir/
+*.vcd
+*.fst
+*.o
+*.elf
+*.pyc
+__pycache__/
+
+# Local editor state
+*.swp
+*~
+.DS_Store

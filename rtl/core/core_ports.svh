@@ -1,0 +1,18 @@
+// Port contract only. Include once inside the core module's port list.
+input  logic clk_i, rst_i,
+output core_types_pkg::fetch_req_t if_req_o,
+input  logic if_req_ready_i,
+input  core_types_pkg::rsp_t if_rsp_i,
+output logic if_rsp_ready_o,
+output core_types_pkg::data_req_t d_req_o,
+input  logic d_req_ready_i,
+input  core_types_pkg::rsp_t d_rsp_i,
+output logic d_rsp_ready_o,
+input  logic msip_i, mtip_i, meip_i,
+input  logic halt_req_i, resume_req_i,
+output logic halted_o, resume_ack_o,
+input  core_types_pkg::debug_req_t dbg_req_i,
+output logic dbg_req_ready_o,
+output core_types_pkg::rsp_t dbg_rsp_o,
+input  logic dbg_rsp_ready_i,
+output core_types_pkg::trace_t trace_o

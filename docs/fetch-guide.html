@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>下一条指令在哪里？｜五级流水线入门</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#dee7e9;color:#173350;font:15px/1.66 "Noto Sans CJK SC",sans-serif}section{background:white;width:210mm;height:296mm;margin:18px auto;padding:16mm 18mm;position:relative;break-after:page}section:last-child{break-after:auto}header,footer{display:flex;justify-content:space-between;color:#08796f;font:bold 14px/2 monospace;letter-spacing:1px;border-bottom:2px solid;padding-bottom:8px}footer{position:absolute;bottom:12mm;left:18mm;right:18mm;border:0;border-top:1px solid #abd1cc;padding-top:7px;font-size:12px}h1{font-size:35px;line-height:1.35;margin:22px 0 12px}h2{font-size:21px;margin:18px 0 7px;color:#08796f}p{margin:9px 0}b,a{color:#006f68}pre,aside{padding:12px 17px;background:#e7f5f2;border-left:4px solid #07877c;margin:13px 0}pre{background:#142f49;color:white;font:15px/1.85 monospace}table{width:100%;border-collapse:collapse;margin:16px 0;text-align:center;font-size:15px}td,th{padding:7px 5px;border:2px solid white;background:#eff4f7}th{background:#244762;color:white} .hot{background:#ffdfbd;color:#893909}.ok{background:#c6ede5;color:#005e58}.small{font-size:14px;color:#476078} .lead{font-size:19px;color:#385974} @media print{section{margin:0}body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>01　取指</span></header>
+<h1>下一条指令在哪里？</h1>
+<p class="lead">假如你负责给 CPU 递指令，眼前这条指令还没算完，你敢提前递出下一条吗？</p>
+<h2>从一段倒数程序开始</h2>
+<p>把 C 里的循环想成下面三行汇编。t0 是处理器内部一个保存数字的小格子，叫寄存器。zero 总是读出 0。左边的 loop 是位置标记，不占指令空间。</p>
+<pre>      li   t0, 4          # 从 4 开始
+loop: addi t0, t0, -1     # 减去 1，结果放回 t0
+      bne  t0, zero, loop # 如果还没到 0，就回到 loop</pre>
+<p>当 t0 减到 3，下一条应该再做一次减法。减到 0，就该往下走。这种根据计算结果选择下一条指令的操作，叫<b>条件分支</b>。</p>
+<h2>为什么会需要提前选路？</h2>
+<p>单周期 CPU 在一个时钟周期内完成一条指令。五级流水线把工作分给五个阶段。每过一拍，各阶段就有机会接手下一条指令。</p>
+<table><tr><th>IF</th><th>ID</th><th>EX</th><th>MEM</th><th>WB</th></tr><tr><td class="ok">取指令</td><td class="ok">译码、读数</td><td>运算、判断</td><td>访问数据</td><td>写回结果</td></tr></table>
+<p>当 bne 走到 EX 才判断出要不要跳时，ID 和 IF 可能已经在处理它后面的指令。每次都停下等答案，前两个阶段就会经常空着。</p>
+<aside><b>取指前端</b>负责选择地址、读回指令、把完整指令交给译码器。这里的“指”是指令。这个项目把前端放在 IF 和 ID 的入口，绿色两格标出了它涉及的阶段。</aside>
+<p class="small">本讲义以达芬奇 Lite 上规划的 RV32IMC 处理器为例。先假设数据及时就绪，再逐步加入取指等待。图中的时序均为教学示意。</p>
+<footer>RV32IMC　 /　 五级流水线入门 <span>01　/　04</span></footer></section>
+<section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>02　指令边界</span></header>
+<h1>每次读 4 字节，为什么 PC 只加 2？</h1>
+<p class="lead">PC 是程序计数器，记录一条指令的起始地址。内存按字节编号，一条指令可以占好几个地址。</p>
+<h2>先看存储器交出了什么</h2>
+<p>FPGA 内部有成块的存储器，叫 BRAM。本项目的取指端口每次读一个 32 位的“字”，也就是 4 字节。同步读取需要先递交地址，之后才能拿到数据。</p>
+<p>RISC-V 的 C 扩展允许把一部分常用操作压成 16 位。这里 C 表示压缩指令，和编程语言 C 没有关系。试着按地址从左到右读下图，每格是 2 字节。</p>
+<table style="table-layout:fixed"><tr><th colspan="2">第一个字</th><th colspan="2">第二个字</th></tr><tr><td>0x10000000</td><td>0x10000002</td><td>0x10000004</td><td>0x10000006</td></tr><tr><td class="ok">A · 完整</td><td class="hot">B · 低 16 位</td><td class="hot">B · 高 16 位</td><td class="ok">C · 完整</td></tr></table>
+<p class="small">0x 表示十六进制。工程的 GCC 测试在 0x10000002 放了一条 32 位指令。这里用 A、B、C 演示同样的位置关系，两侧指令为示意。</p>
+<h2>前端怎样把 B 拼出来？</h2>
+<p><b>① 找开头。</b> A 从地址末尾 00 开始，长度为 2 字节。顺序执行后，PC 指到 02。此时第一个字还剩一半，不能丢掉。</p>
+<p><b>② 看长度。</b> 看指令开头最低两位。在本项目支持的编码里，非 11 按短指令处理，11 按 32 位候选处理，之后还要检查编码是否合法。</p>
+<p><b>③ 等齐再交。</b> B 需要两个字各出一半。第二个字尚未返回时，前端保留前半条并等待。拼好 B 后，顺序 PC 从 02 加 4 到 06。</p>
+<aside><b>两个字槽有什么用？</b> 一个留住手里的数据，一个接住后续数据。它们只为眼前的取指服务。跳到新路径就丢弃旧内容，无需设计缓存替换策略。</aside>
+<footer>RV32IMC　 /　 五级流水线入门 <span>02　/　04</span></footer></section>
+<section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>03　预测</span></header>
+<h1>猜一次，还是记住上次的结果？</h1>
+<p class="lead">回到倒数循环。每次执行 bne 时，t0 依次是 3、2、1、0。前三次跳回去，最后一次退出。</p>
+<h2>先试两条不用记忆的规则</h2>
+<p><b>顺序取指</b>每次都沿着下一条取。<b>向后跳、向前不跳</b>则先看目标地址。循环末尾的 bne 指向较小的地址，所以这条规则每次都猜跳。它的英文缩写是 BTFNT。</p>
+<table><tr><th>执行到 bne</th><th>第 1 次</th><th>第 2 次</th><th>第 3 次</th><th>第 4 次</th><th>猜对</th></tr>
+<tr><td>实际结果</td><td>跳</td><td>跳</td><td>跳</td><td>不跳</td><td>—</td></tr>
+<tr><td>顺序取指</td><td class="hot">不跳</td><td class="hot">不跳</td><td class="hot">不跳</td><td class="ok">不跳</td><td>1 / 4</td></tr>
+<tr><td>向后预测跳</td><td class="ok">跳</td><td class="ok">跳</td><td class="ok">跳</td><td class="hot">跳</td><td>3 / 4</td></tr>
+<tr><td>两位计数器</td><td class="hot">不跳</td><td class="ok">跳</td><td class="ok">跳</td><td class="hot">跳</td><td>2 / 4</td></tr></table>
+<p class="small">绿色为猜对，橙色为猜错。这里只统计这一条分支的四次判断，不能代表其他程序。</p>
+<h2>让电路用两个比特记住倾向</h2>
+<p>给这条分支一个只能取 0 到 3 的计数器。实际跳了就加 1，没跳就减 1。到边界就停住，这叫饱和。每次用更新前的数值猜方向。</p>
+<table style="table-layout:fixed"><tr><td class="hot">0　强不跳</td><td class="hot">1　弱不跳</td><td class="ok">2　弱跳</td><td class="ok">3　强跳</td></tr><tr><td colspan="4">←　实际不跳，向左一格　　　实际跳，向右一格　→</td></tr></table>
+<p>从 1 开始，四次判断前分别是 <b>1、2、3、3</b>，退出后回到 2。假如下次又进入这个循环，计数器还在 2，第一次就能猜对了。</p>
+<aside><b>猜跳之后，去哪儿？</b> 方向预测表（BHT）可以存很多这样的计数器。目标缓冲表（BTB）记住曾经跳到的地址。我们先在 ID 读出分支偏移，用 PC 加偏移算出目标，暂时不用这两张表。</aside>
+<footer>RV32IMC　 /　 五级流水线入门 <span>03　/　04</span></footer></section>
+<section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>04　纠错</span></header>
+<h1>猜错了，串口会多发一个字节吗？</h1>
+<p class="lead">假设循环结束后的第一条指令要写串口。第一次 bne 应该跳回去，但前端按顺序把写串口的指令取来了。</p>
+<h2>沿着第 3 拍往下看</h2>
+<table><tr><th>指令</th><th>第 1 拍</th><th>第 2 拍</th><th>第 3 拍</th><th>第 4 拍</th><th>第 5 拍</th></tr>
+<tr><td>判断 bne</td><td>IF</td><td>ID</td><td class="ok">EX 判跳</td><td>MEM</td><td>WB</td></tr>
+<tr><td>写串口</td><td></td><td>IF</td><td class="hot">ID 作废</td><td></td><td></td></tr>
+<tr><td>再下一条</td><td></td><td></td><td class="hot">IF 作废</td><td></td><td></td></tr>
+<tr><td>循环里的减法</td><td></td><td></td><td></td><td class="ok">IF</td><td>ID</td></tr></table>
+<p>第 3 拍末，EX 算出的下一地址与前端选的地址不同。处理器改从循环开头取指，同时清掉两条年轻指令的有效标志。这叫<b>重定向和冲刷</b>。写串口指令到不了 MEM，串口就收不到这次写入。</p>
+<p>这里假设每拍能取一条、没有暂停且下一拍能发新请求。两个取指机会被浪费。遇到跨字拼接或存储等待时，实际代价会变化。</p>
+<h2>如果旧数据晚到了一拍呢？</h2>
+<p>已经发出的读取可能还会返回。前端要记住这笔请求已作废，等响应到来时丢弃数据和错误。否则，旧路径上的指令可能混进新路径。</p>
+<aside><b>试一试</b>　把初值改为 2，仍从计数器 1 开始。三种规则各猜对几次？如果猜错时只改 PC，忘了清除 ID 的有效标志，会发生什么？</aside>
+<p><b>答案</b>　实际为跳、不跳。顺序和向后预测各对一次。计数器先猜不跳，再猜跳，两次都错。若 ID 仍有效，错误路径上的写操作就可能真的发出去。</p>
+<p class="small">延伸阅读　<a href="https://docs.riscv.org/reference/isa/unpriv/c-st-ext.html">RISC-V 压缩指令规范</a>　 /　工程文档 m03-frontend.md 与 m03-isa.md</p>
+<footer>RV32IMC　 /　 五级流水线入门 <span>04　/　04</span></footer></section></html>

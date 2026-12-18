@@ -1,0 +1,36 @@
+# M02.10 已确定的窗口和寄存器。其余字段在模块评审时补入。
+reset_pc: 0x00000000
+regions:
+  BOOT_ROM: [0x00000000, 0x4000, "启动 ROM，读与执行"]
+  BOOT_RAM: [0x00004000, 0x1000, "启动 RAM，读写"]
+  MAIN_RAM: [0x10000000, 0x20000, "统一主 RAM，读写及执行，DMA 唯一内存目标"]
+  APB: [0x30000000, 0xc000, "APB4 普通设备，每个窗口 4 KiB"]
+  PLIC: [0x31000000, 0x1000000, "APB4 独立窗口，单 M 上下文，低 24 位偏移"]
+  CUSTOM: [0x40000000, 0x10000000, "自定义加速器预留，未实现时返回访问错误"]
+# APB 设备、槽号、外部中断 ID（顺序对应通道）和说明
+devices:
+  UART0: [0, [1], "USB 串口"]
+  GPIO: [1, [6], "含按键及 SD 插拔"]
+  SPI0: [2, [2], "SD 卡"]
+  I2C0: [3, [3], "EEPROM"]
+  TIMER0: [4, [4], "PWM"]
+  TIMER1: [5, [5], "PWM"]
+  MTIMER: [6, [], "直连 MTIP"]
+  DMA: [7, [7,8,9,10,11,12,13,14], "CH0 至 CH7"]
+  QSPI: [8, [15], "Flash，ID 15 预留"]
+  WDT: [9, [], "超时复位"]
+  SYSCTRL: [10, [], "复位原因、调试冻结等"]
+  MSIP: [11, [], "机器软件中断"]
+plic_sources: 32
+registers:
+  UART0:
+    TXDATA: [0, WO, "写低 8 位，兼容第一代"]
+    STATUS: [4, RO, "bit0 TXE，bit1 TC"]
+  PLIC:
+    PRIO1: [0x4, RW, "优先级首项，源 n 偏移 4n"]
+    PENDING0: [0x1000, RO, "ID 1–31，位 0 无效"]
+    PENDING1: [0x1004, RO, "位 0 对应 ID 32"]
+    ENABLE0: [0x2000, RW, "ID 1–31，位 0 无效"]
+    ENABLE1: [0x2004, RW, "位 0 对应 ID 32"]
+    THRESHOLD: [0x200000, RW, "上下文 0"]
+    CLAIM_COMPLETE: [0x200004, RW, "读领取，写完成，禁止调试器自动轮询"]
