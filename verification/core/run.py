@@ -147,6 +147,26 @@ if m_en:
     assert all(('M',f) in coverage for f in range(8))
 
 if c_en:
+    # Each compressed consumer must see the loaded word even when WB waits.
+    run('c_load_use','''
+        lui s0,0x10010
+        c.li a0,-7
+        c.sw a0,0(s0)
+        c.lw a1,0(s0)
+        c.add a1,a0
+        c.sw a1,4(s0)
+        c.lw a2,4(s0)
+        c.sw a2,8(s0)
+        c.lw a3,8(s0)
+        c.bnez a3,2f
+        c.ebreak
+2:      c.lw a4,8(s0)
+        c.srai a4,1
+        c.sub a4,a0
+        c.beqz a4,3f
+        c.ebreak
+3:      c.nop
+    ''')
     run('c_illegal','.2byte 0x8002',2)
     run('c_break','c.ebreak',3)
     run('c_split','''

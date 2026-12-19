@@ -22,13 +22,16 @@ module core32 #(
         .clk(clk_i),.rst(rst_i),.redirect,.target({target[31:2],2'b00}),
         .req(if_req_o),.grant(if_req_ready_i),.rsp(if_rsp_i),.take(if_rsp_ready_o),
         .valid(word_valid),.pc(word_pc),.insn(word_data),.fault(word_fault),.consume(pop));
+    decode_t id,x;
     if(C_EN) begin : c_ext
         logic assembled,upper_error,accept;
-        logic [31:0] addr,raw,normal;
+        logic [31:0] addr,raw,normal,wide;
+        logic [15:0] halfword;
+        logic compressed;
         align16 #(.RESET_HIGH(RESET_PC[1])) aligner(
             .clk(clk_i),.rst(rst_i),.redirect,.target_high(target[1]),
             .word_valid,.word_fault,.issue(accept),.word_pc,.data(word_data),
-            .pop,.valid(assembled),.second_fault(upper_error),.pc(addr),.raw,.expanded(normal));
+            .pop,.valid(assembled),.second_fault(upper_error),.pc(addr),.raw,.expanded(normal),.wide,.halfword,.compressed);
         if(FETCH_QUEUE) begin : queue
             // Optional registered entry separates instruction expansion from
             // register-file reads. One extra refill cycle after redirection.
@@ -47,6 +50,7 @@ module core32 #(
                 end
             end
         end else begin : direct
+            assign id=compressed ? decode16(halfword) : decode(wide,M_EN);
             assign accept=issue;
             assign iv=assembled;
             assign ipc=addr;
@@ -65,11 +69,10 @@ module core32 #(
         assign second_fault=0;
     end
 
-    decode_t id,x;
     result_t ex,m,w;
     logic xv,mv,wv,xfault;
     logic [31:0] xpc,xinsn,xa,xb;
-    assign id=decode(expanded,M_EN);
+    if(!C_EN || FETCH_QUEUE) assign id=decode(expanded,M_EN);
 
     // WB owns a memory instruction only after its request has handshaken.
     wire wmem=w.load || w.store;
@@ -147,10 +150,10 @@ module core32 #(
             end
             if(!xv || advance_x) begin
                 xv<=issue;
-                if(issue) begin
-                    x<=id; xpc<=ipc; xinsn<=insn; xfault<=ifault; xsecond<=second_fault;
-                    xa<=ra; xb<=rb;
-                end
+                // Only xv qualifies the payload. A bubble can overwrite it
+                // without distributing the late hazard decision to every FF.
+                x<=id; xpc<=ipc; xinsn<=insn; xfault<=ifault; xsecond<=second_fault;
+                xa<=ra; xb<=rb;
             end else begin
                 xa<=a; xb<=b;
             end

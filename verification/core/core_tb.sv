@@ -50,6 +50,7 @@ module core_tb #(parameter bit M_EN=0,C_EN=0,FETCH_QUEUE=0);
         .dma_ready(),.dbg_ready(),.cpu_rsp(mdr),.dma_rsp(),.dbg_rsp(),
         .cpu_take(mdt),.dma_take('0),.dbg_take('0),.p,.q,.idle());
 
+    int first_fetch;
     int file,cycles,retired,requests,hazards,changes;
     initial begin
         if(!$value$plusargs("seed=%d",lfsr)) lfsr=123456789;
@@ -63,16 +64,25 @@ module core_tb #(parameter bit M_EN=0,C_EN=0,FETCH_QUEUE=0);
         cycles++;
         if($test$plusargs("verbose")) $display("%d id=%h issue=%b ex=%h xv=%b a=%h pass=%b m=%h mv=%b ml=%b w=%h wv=%b ok=%b wb=%h",cycles,dut.ipc,dut.issue,dut.xpc,dut.xv,dut.a,dut.advance_x,dut.m.pc,dut.mv,dut.m.load,dut.w.pc,dut.wv,dut.complete,dut.value);
         if(cycles>200000) $fatal(1,"timeout");
+        if(i.valid && ig && first_fetch==0) first_fetch=cycles;
+        // Both builds start with the same single-cycle ALU instruction.
+        // Count IF and WB inclusively, excluding injected bus waits.
+        if(!jitter && t.valid && retired==0) begin
+            assert(first_fetch>0 && cycles-first_fetch+1==(C_EN && FETCH_QUEUE ? 6 : 5))
+                else $fatal(1,"unexpected pipeline latency: IF=%0d WB=%0d",first_fetch,cycles);
+        end
+        // Compare only driven transactions. A load has no write payload,
+        // and branches/stores have no architectural destination register.
         if(d.valid && dg) begin
             requests++;
-            $fdisplay(file,"D %x %x %x %x",d.addr,d.write,d.be,d.wdata);
+            $fdisplay(file,"D %x %x %x %x",d.addr,d.write,d.be,d.write ? d.wdata : 32'b0);
         end
         if(dut.hazard && dut.iv) hazards++;
         if(dut.change) changes++;
         if(t.valid) begin
             $fdisplay(file,"T %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x",
-                t.pc,t.insn,t.next_pc,t.rd_we,t.rd,t.rd_data,t.mem_addr,
-                t.mem_rmask,t.mem_wmask,t.mem_wdata,t.mem_rdata,t.kind,t.cause,t.tval,t.insn_bytes);
+                t.pc,t.insn,t.next_pc,t.rd_we,t.rd_we ? t.rd : 5'b0,t.rd_data,t.mem_addr,
+                t.mem_rmask,t.mem_wmask,|t.mem_wmask ? t.mem_wdata : 32'b0,t.mem_rdata,t.kind,t.cause,t.tval,t.insn_bytes);
             if(t.kind==RETIRE) retired++;
             if(t.kind!=RETIRE || ((t.insn==32'h0000006f || (C_EN && t.insn==32'ha001)) && t.pc==t.next_pc)) begin
                 $display("cycles=%0d retired=%0d D=%0d hazard=%0d redirect=%0d",cycles,retired,requests,hazards,changes);

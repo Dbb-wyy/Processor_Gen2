@@ -5,7 +5,9 @@ module align16 #(parameter bit RESET_HIGH=0)(
     input logic word_valid,word_fault,issue,
     input logic [31:0] word_pc,data,
     output logic pop,valid,second_fault,
-    output logic [31:0] pc,raw,expanded
+    output logic [31:0] pc,raw,expanded,wide,
+    output logic [15:0] halfword,
+    output logic compressed
 );
     logic high,split;
     logic [15:0] saved;
@@ -16,7 +18,10 @@ module align16 #(parameter bit RESET_HIGH=0)(
     expand16 expand(.c(first),.insn(decoded));
     assign valid=word_valid && !save;
     assign pc=split ? word_pc-2 : {word_pc[31:2],high,1'b0};
-    assign raw=split ? {data[15:0],saved} : narrow ? {16'b0,first} : data;
+    assign wide=split ? {data[15:0],saved} : data;
+    assign raw=narrow ? {16'b0,first} : wide;
+    assign halfword=first;
+    assign compressed=narrow;
     assign expanded=narrow ? decoded : raw;
     assign second_fault=split && word_fault;
     assign pop=save || (issue && !split && (high || !narrow));
