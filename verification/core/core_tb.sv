@@ -1,4 +1,4 @@
-module core_tb #(parameter bit M_EN=0);
+module core_tb #(parameter bit M_EN=0,C_EN=0,FETCH_QUEUE=0);
     import core_types_pkg::*;
     import lite_pkg::*;
     bit clk=0,rst=1;
@@ -8,7 +8,7 @@ module core_tb #(parameter bit M_EN=0);
     rsp_t ir,dr;
     logic ig,it,dg,dt;
     trace_t t;
-    core32 #(.M_EN(M_EN)) dut(.clk_i(clk),.rst_i(rst),.if_req_o(i),.if_req_ready_i(ig),
+    core32 #(.M_EN(M_EN),.C_EN(C_EN),.FETCH_QUEUE(FETCH_QUEUE)) dut(.clk_i(clk),.rst_i(rst),.if_req_o(i),.if_req_ready_i(ig),
         .if_rsp_i(ir),.if_rsp_ready_o(it),.d_req_o(d),.d_req_ready_i(dg),
         .d_rsp_i(dr),.d_rsp_ready_o(dt),.msip_i('0),.mtip_i('0),.meip_i('0),
         .halt_req_i('0),.resume_req_i('0),.halted_o(),.resume_ack_o(),
@@ -70,11 +70,11 @@ module core_tb #(parameter bit M_EN=0);
         if(dut.hazard && dut.iv) hazards++;
         if(dut.change) changes++;
         if(t.valid) begin
-            $fdisplay(file,"T %x %x %x %x %x %x %x %x %x %x %x %x %x %x",
+            $fdisplay(file,"T %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x",
                 t.pc,t.insn,t.next_pc,t.rd_we,t.rd,t.rd_data,t.mem_addr,
-                t.mem_rmask,t.mem_wmask,t.mem_wdata,t.mem_rdata,t.kind,t.cause,t.tval);
+                t.mem_rmask,t.mem_wmask,t.mem_wdata,t.mem_rdata,t.kind,t.cause,t.tval,t.insn_bytes);
             if(t.kind==RETIRE) retired++;
-            if(t.kind!=RETIRE || (t.insn==32'h0000006f && t.pc==t.next_pc)) begin
+            if(t.kind!=RETIRE || ((t.insn==32'h0000006f || (C_EN && t.insn==32'ha001)) && t.pc==t.next_pc)) begin
                 $display("cycles=%0d retired=%0d D=%0d hazard=%0d redirect=%0d",cycles,retired,requests,hazards,changes);
                 $fclose(file);
                 $finish;

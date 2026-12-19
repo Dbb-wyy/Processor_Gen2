@@ -1,8 +1,8 @@
-// M06: single-issue RV32I. Machine CSR/IRQ/debug logic is not enabled in
+// Single-issue RV32I with optional M and C. Machine CSR/IRQ/debug logic is not enabled in
 // this milestone. Synchronous exceptions report to trace and vector to 0.
 module core32 #(
     parameter logic [31:0] RESET_PC=0,
-    parameter bit M_EN=0,
+    parameter bit M_EN=0, C_EN=0, FETCH_QUEUE=0,
     parameter bit TRACE_EN=1
 )(
     `include "core_ports.svh"
@@ -16,16 +16,60 @@ module core32 #(
 
     logic iv,ifault,issue,redirect;
     logic [31:0] ipc,insn,target;
-    fetch32 #(.RESET_PC(RESET_PC)) front(
-        .clk(clk_i),.rst(rst_i),.redirect,.target,
+    logic [31:0] word_pc,word_data,expanded;
+    logic word_valid,word_fault,pop,second_fault,xsecond;
+    fetch32 #(.RESET_PC({RESET_PC[31:2],2'b00})) front(
+        .clk(clk_i),.rst(rst_i),.redirect,.target({target[31:2],2'b00}),
         .req(if_req_o),.grant(if_req_ready_i),.rsp(if_rsp_i),.take(if_rsp_ready_o),
-        .valid(iv),.pc(ipc),.insn,.fault(ifault),.consume(issue));
+        .valid(word_valid),.pc(word_pc),.insn(word_data),.fault(word_fault),.consume(pop));
+    if(C_EN) begin : c_ext
+        logic assembled,upper_error,accept;
+        logic [31:0] addr,raw,normal;
+        align16 #(.RESET_HIGH(RESET_PC[1])) aligner(
+            .clk(clk_i),.rst(rst_i),.redirect,.target_high(target[1]),
+            .word_valid,.word_fault,.issue(accept),.word_pc,.data(word_data),
+            .pop,.valid(assembled),.second_fault(upper_error),.pc(addr),.raw,.expanded(normal));
+        if(FETCH_QUEUE) begin : queue
+            // Optional registered entry separates instruction expansion from
+            // register-file reads. One extra refill cycle after redirection.
+            assign accept=assembled && (!iv || issue);
+            always_ff @(posedge clk_i) begin
+                if(rst_i || redirect) iv<=0;
+                else if(!iv || issue) begin
+                    iv<=assembled;
+                    if(assembled) begin
+                        ipc<=addr;
+                        insn<=raw;
+                        expanded<=normal;
+                        ifault<=word_fault;
+                        second_fault<=upper_error;
+                    end
+                end
+            end
+        end else begin : direct
+            assign accept=issue;
+            assign iv=assembled;
+            assign ipc=addr;
+            assign insn=raw;
+            assign expanded=normal;
+            assign ifault=word_fault;
+            assign second_fault=upper_error;
+        end
+    end else begin : full_words
+        assign ifault=word_fault;
+        assign iv=word_valid;
+        assign ipc=word_pc;
+        assign insn=word_data;
+        assign expanded=word_data;
+        assign pop=issue;
+        assign second_fault=0;
+    end
 
     decode_t id,x;
     result_t ex,m,w;
     logic xv,mv,wv,xfault;
     logic [31:0] xpc,xinsn,xa,xb;
-    assign id=decode(insn,M_EN);
+    assign id=decode(expanded,M_EN);
 
     // WB owns a memory instruction only after its request has handshaken.
     wire wmem=w.load || w.store;
@@ -87,7 +131,7 @@ module core32 #(
         assign md_done=0;
         assign md_value=0;
     end
-    execute32 execute(.md_value,.d(x),.pc(xpc),.insn(xinsn),.a,.b,.fetch_fault(xfault),.redirect(ex_redirect),.r(ex));
+    execute32 #(.C_EN(C_EN)) execute(.second_fault(xsecond),.md_value,.d(x),.pc(xpc),.insn(xinsn),.a,.b,.fetch_fault(xfault),.redirect(ex_redirect),.r(ex));
 
     always_ff @(posedge clk_i) begin
         if(rst_i || trap) begin
@@ -104,7 +148,7 @@ module core32 #(
             if(!xv || advance_x) begin
                 xv<=issue;
                 if(issue) begin
-                    x<=id; xpc<=ipc; xinsn<=insn; xfault<=ifault;
+                    x<=id; xpc<=ipc; xinsn<=insn; xfault<=ifault; xsecond<=second_fault;
                     xa<=ra; xb<=rb;
                 end
             end else begin
@@ -120,7 +164,7 @@ module core32 #(
             trace_o.pc=w.pc;
             trace_o.next_pc=trap ? 0 : w.npc;
             trace_o.insn=w.insn;
-            trace_o.insn_bytes=w.fault && w.cause==1 ? 0 : 4;
+            trace_o.insn_bytes=w.fault && w.cause==1 ? 0 : (C_EN && w.insn[1:0]!=3 ? 2 : 4);
             trace_o.rd_we=writeback;
             trace_o.rd=w.rd;
             trace_o.rd_data=value;

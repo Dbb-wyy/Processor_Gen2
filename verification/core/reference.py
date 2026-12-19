@@ -10,7 +10,7 @@ def signed(x, bits=32):
     return (x ^ sign) - sign
 
 
-def check(folder, stop, result=None, m_en=False):
+def check(folder, stop, result=None, m_en=False, expansions=None):
     rom = (folder/'jump/image.bin').read_bytes().ljust(0x4000, b'\0')
     ram = bytearray((folder/'app/image.bin').read_bytes().ljust(0x20000, b'\0'))
     boot = bytearray(4096)
@@ -47,20 +47,28 @@ def check(folder, stop, result=None, m_en=False):
             continue
         eq(tag, 'T', 'trace format')
         n += 1
-        at, raw, npc, we, rd, data, ma, rm, wm, wd, rv, kind, cause, tval = values
+        at, raw, npc, we, rd, data, ma, rm, wm, wd, rv, kind, cause, tval, length = values
         eq(at, pc, 'pc')
         mem, pos = region(pc)
         fetch_err = mem is None or mem is boot
         i = 0 if fetch_err else word(mem,pos)
-        eq(raw, i, 'instruction')
+        narrow=expansions is not None and i&3!=3
+        step=2 if narrow else 4
+        second=not fetch_err and pos+step>len(mem)
+        fetch_err |= second
+        original=0 if fetch_err else i&0xffff if narrow else i
+        eq(raw, original, 'instruction')
+        eq(length,0 if fetch_err else step,'length')
+        if narrow:
+            i=word(expansions,4*original)
         op, dest, f, f7 = i & 127, (i >> 7) & 31, (i >> 12) & 7, i >> 25
         a, b = x[(i >> 15) & 31], x[(i >> 20) & 31]
         imm = signed(i >> 20,12)
-        next_pc = (pc+4) & MASK
+        next_pc = (pc+step) & MASK
         value = fault = None
         masks = (0,0)
         if fetch_err:
-            fault = (1,pc)
+            fault = (1,pc+2 if second else pc)
         elif op in (0x37,0x17):
             value = (i & ~4095) + (pc if op==0x17 else 0)
         elif m_en and op==0x33 and f7==1:
@@ -127,8 +135,8 @@ def check(folder, stop, result=None, m_en=False):
         elif i==0x100073:
             fault=(3,pc)
         else:
-            fault=(2,i)
-        if next_pc & 3:
+            fault=(2,original)
+        if next_pc & (3 if expansions is None else 1):
             fault=(0,next_pc)
         eq((rm,wm),masks,'byte masks')
         eq(kind,int(fault is not None),'event')

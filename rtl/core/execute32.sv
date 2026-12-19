@@ -1,7 +1,7 @@
-module execute32(
+module execute32 #(parameter bit C_EN=0)(
     input rv32i_pkg::decode_t d,
     input logic [31:0] pc,insn,a,b,
-    input logic fetch_fault,
+    input logic fetch_fault,second_fault,
     input logic [31:0] md_value,
     output logic redirect,
     output rv32i_pkg::result_t r
@@ -27,7 +27,7 @@ module execute32(
             default: taken=a==b;
         endcase
         taken=taken^d.f3[0];
-        seq=pc+4;
+        seq=pc+(C_EN && insn[1:0]!=3 ? 2 : 4);
         redirect=d.kind==JAL || d.kind==JALR || (d.kind==BRANCH && taken);
         target=pc+d.imm;
         addr=a+d.imm;
@@ -64,9 +64,9 @@ module execute32(
             EBREAK: begin r.fault=1; r.cause=3; r.tval=pc; end
             default: begin r.fault=1; r.cause=2; r.tval=insn; end
         endcase
-        if(r.npc[1]) begin r.fault=1; r.cause=0; r.tval=r.npc; end
+        if(!C_EN && r.npc[1]) begin r.fault=1; r.cause=0; r.tval=r.npc; end
         if(fetch_fault) begin
-            r.fault=1; r.cause=1; r.tval=pc; r.insn=0;
+            r.fault=1; r.cause=1; r.tval=second_fault ? pc+2 : pc; r.insn=0;
         end
         if(r.fault) begin r.we=0; r.load=0; r.store=0; end
     end

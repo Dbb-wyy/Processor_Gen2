@@ -2,7 +2,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
-case ${1:-rv32i} in rv32i) dir=build/m06_opt;; rv32im) dir=build/m08_shell;; *) exit 2;; esac
+case ${1:-rv32i} in
+    rv32i) dir=build/m06_opt ;;
+    rv32im) dir=build/m08_shell ;;
+    rv32imc) dir=build/m08c_shell ;;
+    rv32imc_queue) dir=build/m08q_shell ;;
+    *) exit 2 ;;
+esac
 mkdir -p "$dir"
 cd "$dir"
 # Full nonconstant contents so unused ROM addresses cannot collapse.

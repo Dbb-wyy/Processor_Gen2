@@ -10,7 +10,7 @@ rt = root / "software/runtime"
 parser = argparse.ArgumentParser()
 parser.add_argument("mode", choices=("boot", "app", "jump"))
 parser.add_argument("sources", nargs="*", type=Path)
-parser.add_argument("--isa", choices=("rv32i","rv32im","rv32imc_zicsr_zifencei"), default="rv32i")
+parser.add_argument("--isa", choices=("rv32i","rv32im","rv32imc","rv32imc_zicsr_zifencei"), default="rv32i")
 parser.add_argument("--output", type=Path, default=root/"build"/"firmware")
 args = parser.parse_args()
 regions = yaml.safe_load((root/"config/soc.yaml").read_text())["regions"]

@@ -1,4 +1,4 @@
-"""Generate deterministic RV32I tests, drive RTL, compare every commit."""
+"""Generate deterministic RV32 tests, drive RTL, compare every commit."""
 from pathlib import Path
 import os
 import sys
@@ -8,9 +8,12 @@ import subprocess
 from reference import check, BASE
 
 root = Path(__file__).resolve().parents[2]
-isa = sys.argv[1] if len(sys.argv)>1 else 'rv32i'
-m_en = isa=='rv32im'
-out = root/('build/m08' if m_en else 'build/m06')
+mode = sys.argv[1] if len(sys.argv)>1 else 'rv32i'
+isa = mode.removesuffix('_queue')
+m_en = isa!='rv32i'
+c_en = isa=='rv32imc'
+out = root/'build'/dict(rv32i='m06',rv32im='m08',rv32imc='m08c',rv32imc_queue='m08q')[mode]
+expansions=(root/'build/m08c/ref.bin').read_bytes() if c_en else None
 images = out/'rv32i'
 cross = os.getenv('CROSS_COMPILE','riscv64-unknown-elf-')
 exe = out/'obj/Vcore_tb'
@@ -18,7 +21,7 @@ counts = [0,0]
 coverage = set()
 
 
-def run(name, code=None, stop=-1, app=images):
+def run(name, code=None, stop=-1, app=images, loop=True):
     work = out/'tests'/name
     work.mkdir(parents=True,exist_ok=True)
     for target in ('jump','app'):
@@ -32,18 +35,19 @@ def run(name, code=None, stop=-1, app=images):
         symbols=subprocess.check_output([cross+'nm',app/'app/image.elf'],text=True)
         result=next(int(l.split()[0],16) for l in symbols.splitlines() if l.endswith(' result'))
     else:
-        (work/'test.S').write_text('.text\n.globl _start\n_start:\n'+code+'\n1: j 1b\n')
+        (work/'test.S').write_text('.text\n.globl _start\n_start:\n'+code+('\n1: j 1b\n' if loop else '\n'))
         subprocess.run([cross+'gcc','-march='+isa,'-mabi=ilp32','-nostdlib',
                         '-Wl,--no-relax,--build-id=none,-Ttext='+hex(BASE),
                         'test.S','-o','test.elf'],cwd=work,check=True)
         subprocess.run([cross+'objcopy','-O','binary','test.elf','app/image.bin'],cwd=work,check=True)
         raw=(work/'app/image.bin').read_bytes().ljust(131072,b'\0')
+        assert len(raw)==131072
         (work/'app/image.mem').write_text(''.join(raw[k:k+4][::-1].hex()+'\n' for k in range(0,len(raw),4)))
     for seed in (0, 35, 123456789, 7919):
         args=[] if seed==0 else ['+jitter','+seed='+str(seed)]
         log=subprocess.check_output([exe,*args],cwd=work,text=True)
         try:
-            n,seen=check(work,stop,result,m_en)
+            n,seen=check(work,stop,result,m_en,expansions)
         except Exception:
             print(name,seed,log)
             raise
@@ -56,6 +60,7 @@ def run(name, code=None, stop=-1, app=images):
 
 run('smoke')
 run('hazards','''
+    .option norvc
     lui s0,0x10010
     li a0,-128
     sw a0,0(s0)
@@ -107,6 +112,7 @@ for name,op,cause in [
     ('apb','sw a0,0(t1)',7),('bad_pc','jalr ra,2(zero)',0),
     ('fetch_fault','jalr zero,0(t0)',1)]:
     if m_en and name=="no_m": continue
+    if c_en and name=="bad_pc": continue
     run(name, f'lui s0,0x10010\nlui t0,0x40000\nlui t1,0x30000\nli a0,7\n{op}\nsw a0,0(s0)',cause)
 
 if m_en:
@@ -139,6 +145,36 @@ if m_en:
         seq.extend([f'li a1,{gen.getrandbits(32)}',f'{gen.choice(md_ops)} a0,a1,a0'])
     run('md_random','\n'.join(seq))
     assert all(('M',f) in coverage for f in range(8))
+
+if c_en:
+    run('c_illegal','.2byte 0x8002',2)
+    run('c_break','c.ebreak',3)
+    run('c_split','''
+        c.nop
+        .option norvc
+        addi a1,zero,7
+        addi a2,a1,4
+        .option rvc
+        c.jal 2f
+        c.j 3f
+2:      c.addi a1,1
+        c.jr ra
+3:      c.j 4f
+        .word 0xffffffff
+4:      c.add a2,a1
+    ''')
+    run('c_jalr','''
+        la a0,2f
+        c.jalr a0
+        c.j 3f
+        c.ebreak
+2:      c.mv a2,ra
+        c.jr a2
+3:      c.addi a2,1
+    ''')
+    run('c_end','li t0,0x1001fffe\njr t0\n.org 0x1fffe\n.2byte 0x0013',1,loop=False)
+    run('c_end_short','li t0,0x1001fffe\njr t0\n.org 0x1fffe\nc.ebreak',3,loop=False)
+    run('c_end_jump','li t0,0x1001fffe\njr t0\n.org 0x1fffe',-1)
 
 rng=random.Random(3506)
 ops=['add','sub','slt','sltu','and','or','xor','sll','srl','sra']
