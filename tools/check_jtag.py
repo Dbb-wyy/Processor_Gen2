@@ -17,7 +17,8 @@ def check(path, content):
     if writes != (['program_hw_devices $dev'] if path == 'tools/bscan/hardware.tcl' else []):
         raise ValueError(f'{path}: review device programming commands')
 
-allowed = {'tools/bscan/scan.cfg':['irscan gen2.tap 0x03'],
+allowed = {'tools/soc/read_tx.cfg':['irscan gen2.tap 0x03'],
+           'tools/bscan/scan.cfg':['irscan gen2.tap 0x03'],
            'tools/dtm/scan.cfg':['irscan gen2.tap 0x03','irscan gen2.tap 0x22'],
            'config/openocd/xc7-dtm.cfg':['riscv set_ir idcode 0x09',
                                          'riscv set_ir dtmcs 0x03',
