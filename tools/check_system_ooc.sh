@@ -7,6 +7,7 @@ case ${1:-rv32i} in
     rv32im) dir=build/m08_shell ;;
     rv32imc) dir=build/m08c_shell ;;
     rv32imc_queue) dir=build/m08q_shell ;;
+    irq_soc) dir=build/m08irq_shell ;;
     machine) dir=build/m08s_shell ;;
     *) exit 2 ;;
 esac

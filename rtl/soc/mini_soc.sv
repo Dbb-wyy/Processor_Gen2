@@ -1,5 +1,7 @@
-module mini_soc #(parameter string ROM_FILE="", RAM_FILE="")(
+module mini_soc #(parameter string ROM_FILE="", RAM_FILE="",
+    parameter bit MACHINE=0, parameter int CLK_HZ=50000000)(
     input logic clk,rst,
+    input logic [31:0] sources,
     output logic uart_tx_o,
     output core_types_pkg::trace_t trace
 );
@@ -10,13 +12,29 @@ module mini_soc #(parameter string ROM_FILE="", RAM_FILE="")(
     rsp_t inst,cpu_rsp;
     lite_pkg::apb_t p;
     lite_pkg::apb_rsp_t q;
-    core32 core(.clk_i(clk),.rst_i(rst),.if_req_o(fetch),.if_req_ready_i(fetch_ready),
+    logic msip,mtip,meip;
+    core32 #(.M_EN(MACHINE),.C_EN(MACHINE),.SYS_EN(MACHINE)) core(.clk_i(clk),.rst_i(rst),.if_req_o(fetch),.if_req_ready_i(fetch_ready),
         .if_rsp_i(inst),.if_rsp_ready_o(inst_ready),.d_req_o(cpu),.d_req_ready_i(cpu_ready),
-        .d_rsp_i(cpu_rsp),.d_rsp_ready_o(cpu_take),.msip_i('0),.mtip_i('0),.meip_i('0),
+        .d_rsp_i(cpu_rsp),.d_rsp_ready_o(cpu_take),.msip_i(msip),.mtip_i(mtip),.meip_i(meip),
         .halt_req_i('0),.resume_req_i('0),.halted_o(),.resume_ack_o(),
         .dbg_req_i('0),.dbg_req_ready_o(),.dbg_rsp_o(),.dbg_rsp_ready_i('0),.trace_o(trace));
     fabric #(.ROM_FILE(ROM_FILE),.RAM_FILE(RAM_FILE)) bus(
         .debug_mode(1'b0),.dma('0),.dbg('0),.dma_ready(),.dbg_ready(),
         .dma_rsp(),.dbg_rsp(),.dma_take(1'b0),.dbg_take(1'b0),.idle(),.*);
-    uart_tx serial(.tx(uart_tx_o),.*);
+    lite_pkg::apb_rsp_t uart_q;
+    uart_tx #(.CLK_HZ(CLK_HZ)) serial(.q(uart_q),.tx(uart_tx_o),.*);
+    if(MACHINE) begin : irqs
+        import soc_map_pkg::*;
+        lite_pkg::apb_rsp_t timer_q,plic_q;
+        mtimer #(.CLK_HZ(CLK_HZ)) timer(.q(timer_q),.*);
+        plic32 controller(.q(plic_q),.*);
+        always_comb begin
+            if(p.addr[31:24]==PLIC_BASE[31:24]) q=plic_q;
+            else if(p.addr[31:12]==UART0_BASE[31:12]) q=uart_q;
+            else q=timer_q;
+        end
+    end else begin : base
+        assign q=uart_q;
+        assign msip=0; assign mtip=0; assign meip=0;
+    end
 endmodule

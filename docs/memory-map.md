@@ -32,6 +32,11 @@ ID 0 表示无请求，16–32 留作扩展。以下为当前已定义的寄存�
 |---|---|---|---|
 | UART0_TXDATA | 0x30000000 | WO | 写低 8 位，兼容第一代 |
 | UART0_STATUS | 0x30000004 | RO | bit0 TXE，bit1 TC |
+| MTIMER_TIME_LO | 0x30006000 | RW | mtime 低 32 位，1 MHz |
+| MTIMER_TIME_HI | 0x30006004 | RW | mtime 高 32 位 |
+| MTIMER_CMP_LO | 0x30006008 | RW | mtimecmp 低 32 位，复位全 1 |
+| MTIMER_CMP_HI | 0x3000600C | RW | mtimecmp 高 32 位，复位全 1 |
+| MSIP_VALUE | 0x3000B000 | RW | bit0 置位请求软件中断，写零清除 |
 | PLIC_PRIO1 | 0x31000004 | RW | 优先级首项，源 n 偏移 4n |
 | PLIC_PENDING0 | 0x31001000 | RO | ID 1–31，位 0 无效 |
 | PLIC_PENDING1 | 0x31001004 | RO | 位 0 对应 ID 32 |

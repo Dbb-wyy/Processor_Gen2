@@ -26,6 +26,13 @@ registers:
   UART0:
     TXDATA: [0, WO, "写低 8 位，兼容第一代"]
     STATUS: [4, RO, "bit0 TXE，bit1 TC"]
+  MTIMER:
+    TIME_LO: [0, RW, "mtime 低 32 位，1 MHz"]
+    TIME_HI: [4, RW, "mtime 高 32 位"]
+    CMP_LO: [8, RW, "mtimecmp 低 32 位，复位全 1"]
+    CMP_HI: [12, RW, "mtimecmp 高 32 位，复位全 1"]
+  MSIP:
+    VALUE: [0, RW, "bit0 置位请求软件中断，写零清除"]
   PLIC:
     PRIO1: [0x4, RW, "优先级首项，源 n 偏移 4n"]
     PENDING0: [0x1000, RO, "ID 1–31，位 0 无效"]
