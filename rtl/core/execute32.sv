@@ -2,7 +2,7 @@ module execute32 #(parameter bit C_EN=0)(
     input rv32i_pkg::decode_t d,
     input logic [31:0] pc,insn,a,b,
     input logic fetch_fault,second_fault,
-    input logic [31:0] md_value,
+    input logic [31:0] md_value,mepc,
     output logic redirect,
     output rv32i_pkg::result_t r
 );
@@ -57,6 +57,16 @@ module execute32 #(parameter bit C_EN=0)(
                 endcase
                 if(misaligned) begin
                     r.fault=1; r.cause=r.store ? 6 : 4; r.tval=addr;
+                end
+            end
+            SYSTEM_OP: begin
+                r.csr=insn[6:0]==7'h73 && d.f3!=0;
+                r.mret=insn==32'h30200073;
+                r.refetch=r.mret || insn[6:0]==7'h0f;
+                if(r.mret) r.npc=mepc;
+                r.value=a;
+                if(r.csr && !legal_csr(insn)) begin
+                    r.fault=1; r.cause=2; r.tval=insn;
                 end
             end
             FENCE: ; // In-order single-outstanding LSU; no later access passes it.

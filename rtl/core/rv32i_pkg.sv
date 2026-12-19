@@ -1,7 +1,7 @@
 package rv32i_pkg;
     typedef enum logic [3:0] {
         INVALID, REG_OP, IMM_OP, LUI, AUIPC, JAL, JALR, BRANCH,
-        LOAD, STORE, FENCE, ECALL, EBREAK, MD_OP
+        LOAD, STORE, FENCE, ECALL, EBREAK, MD_OP, SYSTEM_OP
     } kind_t;
     typedef struct packed {
         kind_t kind;
@@ -13,7 +13,7 @@ package rv32i_pkg;
     typedef struct packed {
         logic [31:0] pc,insn,npc,value;
         logic [4:0] rd;
-        logic we,load,store;
+        logic we,load,store,csr,mret,refetch;
         logic [2:0] f3;
         logic [3:0] mask;
         logic [31:0] wdata;
@@ -22,7 +22,7 @@ package rv32i_pkg;
         logic [31:0] tval;
     } result_t;
 
-    function automatic decode_t decode(input logic [31:0] i, input logic m_en);
+    function automatic decode_t decode(input logic [31:0] i, input logic m_en,sys_en);
         decode_t d;
         logic [6:0] f7;
         d='0;
@@ -62,8 +62,13 @@ package rv32i_pkg;
                 if(d.f3<=2) d.kind=STORE;
                 d.imm={{20{i[31]}},i[31:25],i[11:7]};
             end
-            7'h0f: if(d.f3==0) d.kind=FENCE;
+            7'h0f: begin
+                if(d.f3==0) d.kind=FENCE;
+                if(sys_en && d.f3==1) d.kind=SYSTEM_OP;
+            end
             7'h73: begin
+                if(sys_en && (d.f3[1:0]!=0 || i==32'h30200073 || i==32'h10500073))
+                    d.kind=SYSTEM_OP;
                 if(i==32'h00000073) d.kind=ECALL;
                 if(i==32'h00100073) d.kind=EBREAK;
             end
@@ -72,7 +77,25 @@ package rv32i_pkg;
         d.use_a=d.kind inside {MD_OP,REG_OP,IMM_OP,JALR,BRANCH,LOAD,STORE};
         d.use_b=d.kind inside {MD_OP,REG_OP,BRANCH,STORE};
         d.we=d.rd!=0 && (d.kind inside {MD_OP,REG_OP,IMM_OP,LUI,AUIPC,JAL,JALR,LOAD});
+        if(d.kind==SYSTEM_OP && i[6:0]==7'h73 && d.f3!=0) begin
+            d.use_a=!d.f3[2];
+            d.we=d.rd!=0;
+        end
         return d;
+    endfunction
+
+    function automatic logic legal_csr(input logic [31:0] i);
+        logic [11:0] addr;
+        logic writes;
+        addr=i[31:20];
+        writes=i[13:12]==1 || i[19:15]!=0;
+        case(addr)
+            12'hf11,12'hf12,12'hf13,12'hf14: return !writes;
+            12'h300,12'h301,12'h304,12'h305,12'h30a,12'h310,12'h31a,
+            12'h320,12'h340,12'h341,12'h342,12'h343,12'h344,
+            12'hb00,12'hb80,12'hb02,12'hb82: return 1;
+            default: return addr inside {[12'hb03:12'hb1f],[12'hb83:12'hb9f],[12'h323:12'h33f]};
+        endcase
     endfunction
 
     // Decode the integer C subset in parallel with the 32-bit instruction.

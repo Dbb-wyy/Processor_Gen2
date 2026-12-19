@@ -9,10 +9,11 @@ from reference import check, BASE
 
 root = Path(__file__).resolve().parents[2]
 mode = sys.argv[1] if len(sys.argv)>1 else 'rv32i'
-isa = mode.removesuffix('_queue')
+sys_en=mode=='machine'
+isa = 'rv32imc_zicsr_zifencei' if sys_en else mode.removesuffix('_queue')
 m_en = isa!='rv32i'
-c_en = isa=='rv32imc'
-out = root/'build'/dict(rv32i='m06',rv32im='m08',rv32imc='m08c',rv32imc_queue='m08q')[mode]
+c_en = isa.startswith('rv32imc')
+out = root/'build'/dict(machine='m08s',rv32i='m06',rv32im='m08',rv32imc='m08c',rv32imc_queue='m08q')[mode]
 expansions=(root/'build/m08c/ref.bin').read_bytes() if c_en else None
 images = out/'rv32i'
 cross = os.getenv('CROSS_COMPILE','riscv64-unknown-elf-')
@@ -21,7 +22,7 @@ counts = [0,0]
 coverage = set()
 
 
-def run(name, code=None, stop=-1, app=images, loop=True):
+def run(name, code=None, stop=-1, app=images, loop=True, events=None, irq=0):
     work = out/'tests'/name
     work.mkdir(parents=True,exist_ok=True)
     for target in ('jump','app'):
@@ -45,9 +46,11 @@ def run(name, code=None, stop=-1, app=images, loop=True):
         (work/'app/image.mem').write_text(''.join(raw[k:k+4][::-1].hex()+'\n' for k in range(0,len(raw),4)))
     for seed in (0, 35, 123456789, 7919):
         args=[] if seed==0 else ['+jitter','+seed='+str(seed)]
+        if events is not None: args.append('+handler')
+        if irq: args.append('+irq='+str(irq))
         log=subprocess.check_output([exe,*args],cwd=work,text=True)
         try:
-            n,seen=check(work,stop,result,m_en,expansions)
+            n,seen=check(work,stop,result,m_en,expansions,sys_en,events)
         except Exception:
             print(name,seed,log)
             raise
@@ -196,6 +199,9 @@ if c_en:
     run('c_end_short','li t0,0x1001fffe\njr t0\n.org 0x1fffe\nc.ebreak',3,loop=False)
     run('c_end_jump','li t0,0x1001fffe\njr t0\n.org 0x1fffe',-1)
 
+if sys_en:
+    from machine_tests import run_machine
+    run_machine(run)
 rng=random.Random(3506)
 ops=['add','sub','slt','sltu','and','or','xor','sll','srl','sra']
 imm=['addi','slti','sltiu','ori','xori','andi','slli','srli','srai']

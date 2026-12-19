@@ -8,6 +8,11 @@ case "$isa" in
     rv32i) dir=$root/build/m06; set -- ;;
     rv32im) dir=$root/build/m08; set -- "-GM_EN=1'b1" ;;
     rv32imc) dir=$root/build/m08c; sh tools/check_rvc.sh; set -- "-GM_EN=1'b1" "-GC_EN=1'b1" ;;
+    machine)
+        isa=rv32imc_zicsr_zifencei
+        dir=$root/build/m08s
+        sh tools/check_rvc.sh
+        set -- "-GM_EN=1'b1" "-GC_EN=1'b1" "-GSYS_EN=1'b1" ;;
     rv32imc_queue)
         isa=rv32imc
         dir=$root/build/m08q

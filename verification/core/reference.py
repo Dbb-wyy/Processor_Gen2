@@ -10,7 +10,10 @@ def signed(x, bits=32):
     return (x ^ sign) - sign
 
 
-def check(folder, stop, result=None, m_en=False, expansions=None):
+def check(folder, stop, result=None, m_en=False, expansions=None, sys_en=False, events=None):
+    if sys_en:
+        from machine_ref import Machine
+        machine=Machine()
     rom = (folder/'jump/image.bin').read_bytes().ljust(0x4000, b'\0')
     ram = bytearray((folder/'app/image.bin').read_bytes().ljust(0x20000, b'\0'))
     boot = bytearray(4096)
@@ -41,6 +44,9 @@ def check(folder, stop, result=None, m_en=False, expansions=None):
         eq(end, False, 'event after stop')
         tag, *fields = line.split()
         values = [int(v,16) for v in fields]
+        if tag=='S' and sys_en:
+            machine.sample(*values)
+            continue
         if tag == 'D':
             addr, wr, be, wd = values
             accepted.append((addr, wr, be, wd if wr else 0))
@@ -49,6 +55,14 @@ def check(folder, stop, result=None, m_en=False, expansions=None):
         n += 1
         at, raw, npc, we, rd, data, ma, rm, wm, wd, rv, kind, cause, tval, length = values
         eq(at, pc, 'pc')
+        if sys_en and kind==2:
+            expected_irq=machine.irq()
+            eq(cause,expected_irq,'enabled IRQ priority')
+            eq((raw,length,we,rm,wm,tval),(0,0,0,0,0,0),'interrupt effects')
+            pc=machine.enter(pc,cause,0)
+            eq(npc,pc,'interrupt target')
+            machine.finish(False)
+            continue
         mem, pos = region(pc)
         fetch_err = mem is None or mem is boot
         i = 0 if fetch_err else word(mem,pos)
@@ -128,6 +142,12 @@ def check(folder, stop, result=None, m_en=False, expansions=None):
                         eq(rv,word(buf,k&~3),'load bus word')
                         masks=(mask,0)
                         value=int.from_bytes(buf[k:k+size],'little',signed=f<4)
+        elif sys_en and op==0x73 and f in (1,2,3,5,6,7):
+            value,fault=machine.csr(i,a)
+        elif sys_en and i==0x30200073:
+            next_pc=machine.mret()
+        elif sys_en and (i==0x10500073 or (op==15 and f==1)):
+            pass
         elif op==15 and f==0:
             pass
         elif i==0x73:
@@ -141,17 +161,23 @@ def check(folder, stop, result=None, m_en=False, expansions=None):
         eq((rm,wm),masks,'byte masks')
         eq(kind,int(fault is not None),'event')
         eq((cause,tval),fault or (0,0),'trap metadata')
-        eq(npc,0 if fault else next_pc,'next pc')
+        if fault:
+            next_pc=machine.enter(pc,*fault) if sys_en else 0
+        if sys_en:
+            machine.finish(not fault)
+        eq(npc,next_pc,'next pc')
         write=value is not None and dest!=0 and not fault
         eq(we,int(write),'write enable')
         if write:
             x[dest]=value&MASK
             eq((rd,data),(dest,x[dest]),'register write')
-        if fault or i==0x6f:
+        if (fault and events is None) or (not fault and i==0x6f):
             eq(fault[0] if fault else -1,stop,'termination')
             end=True
         seen.add((op,f))
         pc=next_pc
+    if events is not None:
+        eq(machine.events,events,'trap sequence')
     eq(end,True,'missing stop')
     eq(accepted,expected,'data transactions')
     if result is not None:
