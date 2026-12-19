@@ -2,8 +2,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
-mkdir -p build/m06_opt
-cd build/m06_opt
+case ${1:-rv32i} in rv32i) dir=build/m06_opt;; rv32im) dir=build/m08_shell;; *) exit 2;; esac
+mkdir -p "$dir"
+cd "$dir"
 # Full nonconstant contents so unused ROM addresses cannot collapse.
 python3 - <<'PY'
 import random
@@ -13,4 +14,4 @@ for name,words in [('rom',4096),('ram',32768)]:
         for i in range(words):
             print('%08x'%r.getrandbits(32),file=f)
 PY
-vivado -mode batch -source "$root/verification/core/system_ooc.tcl"
+vivado -mode batch -source "$root/verification/core/system_ooc.tcl" -tclargs "${1:-rv32i}"

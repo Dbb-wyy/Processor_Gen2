@@ -1,13 +1,16 @@
 """Generate deterministic RV32I tests, drive RTL, compare every commit."""
 from pathlib import Path
 import os
+import sys
 import random
 import shutil
 import subprocess
 from reference import check, BASE
 
 root = Path(__file__).resolve().parents[2]
-out = root/'build/m06'
+isa = sys.argv[1] if len(sys.argv)>1 else 'rv32i'
+m_en = isa=='rv32im'
+out = root/('build/m08' if m_en else 'build/m06')
 images = out/'rv32i'
 cross = os.getenv('CROSS_COMPILE','riscv64-unknown-elf-')
 exe = out/'obj/Vcore_tb'
@@ -15,7 +18,7 @@ counts = [0,0]
 coverage = set()
 
 
-def run(name, code=None, stop=-1):
+def run(name, code=None, stop=-1, app=images):
     work = out/'tests'/name
     work.mkdir(parents=True,exist_ok=True)
     for target in ('jump','app'):
@@ -25,12 +28,12 @@ def run(name, code=None, stop=-1):
     result=None
     if code is None:
         for suffix in ('bin','mem'):
-            shutil.copy(images/f'app/image.{suffix}',work/f'app/image.{suffix}')
-        symbols=subprocess.check_output([cross+'nm',images/'app/image.elf'],text=True)
+            shutil.copy(app/f'app/image.{suffix}',work/f'app/image.{suffix}')
+        symbols=subprocess.check_output([cross+'nm',app/'app/image.elf'],text=True)
         result=next(int(l.split()[0],16) for l in symbols.splitlines() if l.endswith(' result'))
     else:
         (work/'test.S').write_text('.text\n.globl _start\n_start:\n'+code+'\n1: j 1b\n')
-        subprocess.run([cross+'gcc','-march=rv32i','-mabi=ilp32','-nostdlib',
+        subprocess.run([cross+'gcc','-march='+isa,'-mabi=ilp32','-nostdlib',
                         '-Wl,--no-relax,--build-id=none,-Ttext='+hex(BASE),
                         'test.S','-o','test.elf'],cwd=work,check=True)
         subprocess.run([cross+'objcopy','-O','binary','test.elf','app/image.bin'],cwd=work,check=True)
@@ -40,7 +43,7 @@ def run(name, code=None, stop=-1):
         args=[] if seed==0 else ['+jitter','+seed='+str(seed)]
         log=subprocess.check_output([exe,*args],cwd=work,text=True)
         try:
-            n,seen=check(work,stop,result)
+            n,seen=check(work,stop,result,m_en)
         except Exception:
             print(name,seed,log)
             raise
@@ -103,7 +106,39 @@ for name,op,cause in [
     ('access_l','lw zero,0(t0)',5),('access_s','sw a0,0(zero)',7),
     ('apb','sw a0,0(t1)',7),('bad_pc','jalr ra,2(zero)',0),
     ('fetch_fault','jalr zero,0(t0)',1)]:
+    if m_en and name=="no_m": continue
     run(name, f'lui s0,0x10010\nlui t0,0x40000\nlui t1,0x30000\nli a0,7\n{op}\nsw a0,0(s0)',cause)
+
+if m_en:
+    run('arith',app=out/isa)
+    run('md_fault','lui t0,0x40000\nlw t1,0(t0)\ndiv a0,t0,t0\nsw a0,0(zero)',5)
+    run('md_chain','''
+        lui s0,0x10010
+        li t0,0x80000000
+        li t1,-1
+        sw t0,0(s0)
+        lw t2,0(s0)
+        div t3,t2,t1
+        rem t4,t3,t1
+        mul t5,t4,t3
+        bnez t5,2f
+        div t5,t3,zero
+        sw t5,4(s0)
+        rem t6,t3,zero
+        mulhu zero,t6,t5
+        beq t6,t0,3f
+2:      div t0,t1,t1
+        ebreak
+3:      mulhsu t0,t6,t1
+        mulh t0,t0,t1
+    ''')
+    gen=random.Random(3508)
+    md_ops='mul mulh mulhsu mulhu div divu rem remu'.split()
+    seq=['li a0,-7']
+    for k in range(500):
+        seq.extend([f'li a1,{gen.getrandbits(32)}',f'{gen.choice(md_ops)} a0,a1,a0'])
+    run('md_random','\n'.join(seq))
+    assert all(('M',f) in coverage for f in range(8))
 
 rng=random.Random(3506)
 ops=['add','sub','slt','sltu','and','or','xor','sll','srl','sra']

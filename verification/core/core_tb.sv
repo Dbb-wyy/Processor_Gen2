@@ -1,4 +1,4 @@
-module core_tb;
+module core_tb #(parameter bit M_EN=0);
     import core_types_pkg::*;
     import lite_pkg::*;
     bit clk=0,rst=1;
@@ -8,7 +8,7 @@ module core_tb;
     rsp_t ir,dr;
     logic ig,it,dg,dt;
     trace_t t;
-    core32 dut(.clk_i(clk),.rst_i(rst),.if_req_o(i),.if_req_ready_i(ig),
+    core32 #(.M_EN(M_EN)) dut(.clk_i(clk),.rst_i(rst),.if_req_o(i),.if_req_ready_i(ig),
         .if_rsp_i(ir),.if_rsp_ready_o(it),.d_req_o(d),.d_req_ready_i(dg),
         .d_rsp_i(dr),.d_rsp_ready_o(dt),.msip_i('0),.mtip_i('0),.meip_i('0),
         .halt_req_i('0),.resume_req_i('0),.halted_o(),.resume_ack_o(),

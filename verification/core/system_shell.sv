@@ -1,5 +1,5 @@
 // Registered external stimuli and observations for standalone timing only.
-module system_shell #(parameter string ROM_FILE="",RAM_FILE="")(
+module system_shell #(parameter bit M_EN=0, parameter string ROM_FILE="",RAM_FILE="")(
     input wire clk,rst_i,
     input core_types_pkg::data_req_t dma_i,dbg_i,
     input wire debug_i,dma_take_i,dbg_take_i,
@@ -24,7 +24,7 @@ module system_shell #(parameter string ROM_FILE="",RAM_FILE="")(
         p_o<=p;dma_o<=dma_rsp;dbg_o<=dbg_rsp;trace_o<=t;
         dma_ready_o<=dma_ready;dbg_ready_o<=dbg_ready;idle_o<=idle;
     end
-    core32 core(.clk_i(clk),.rst_i(rst),.if_req_o(fetch),.if_req_ready_i(fetch_ready),
+    core32 #(.M_EN(M_EN)) core(.clk_i(clk),.rst_i(rst),.if_req_o(fetch),.if_req_ready_i(fetch_ready),
         .if_rsp_i(inst),.if_rsp_ready_o(inst_ready),.d_req_o(cpu),.d_req_ready_i(cpu_ready),
         .d_rsp_i(cpu_rsp),.d_rsp_ready_o(cpu_take),.msip_i('0),.mtip_i('0),.meip_i('0),
         .halt_req_i('0),.resume_req_i('0),.halted_o(),.resume_ack_o(),

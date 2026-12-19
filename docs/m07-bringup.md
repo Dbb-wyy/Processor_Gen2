@@ -37,3 +37,5 @@ python3 tools/soc/read_serial.py
 上电及热复位仿真核对三行输出，第一代冒泡程序单独仿真核对所有串口字节。Vivado 实物下载 DONE=1，USER2 实物读到 0x07060003。接收链单独记录。
 
 M07 下载后，CH340E 恢复枚举为 1a86:7523。第一次打开串口，首行前有一个 0xA0 字节，随后连续两行匹配。USER2 访问后再次用 Vivado 下载同一 SRAM 位流，DONE=1。运行 `python3 tools/soc/read_serial.py --lines 100`，先按 LF 同步，再连续逐字节比较 100 行（含 CRLF），6.222 秒内全部匹配，端口关闭。确认了本次传输和原生复下载能力。无法据此确定此前 USB 设备消失的原因，也未进行长期压力测试。Flash 未改写。
+
+同一接线再执行 `python3 tools/soc/read_serial.py --lines 1000`，/dev/ttyUSB0 在 115200 8N1 下同步后连续 1,000 行完全匹配，共 61.842 秒。测试覆盖板端发送到主机接收，未验证反向接收和长时间运行。

@@ -10,7 +10,7 @@ def signed(x, bits=32):
     return (x ^ sign) - sign
 
 
-def check(folder, stop, result=None):
+def check(folder, stop, result=None, m_en=False):
     rom = (folder/'jump/image.bin').read_bytes().ljust(0x4000, b'\0')
     ram = bytearray((folder/'app/image.bin').read_bytes().ljust(0x20000, b'\0'))
     boot = bytearray(4096)
@@ -63,6 +63,18 @@ def check(folder, stop, result=None):
             fault = (1,pc)
         elif op in (0x37,0x17):
             value = (i & ~4095) + (pc if op==0x17 else 0)
+        elif m_en and op==0x33 and f7==1:
+            if f<4:
+                value=[a*b, signed(a)*signed(b)>>32, signed(a)*b>>32, a*b>>32][f]
+            else:
+                num,den=(a,b) if f&1 else (signed(a),signed(b))
+                q=-1
+                if den:
+                    q=abs(num)//abs(den)
+                    if (num<0)!=(den<0):
+                        q=-q
+                value=q if f<6 else num-q*den
+            seen.add(('M',f))
         elif op in (0x13,0x33):
             reg = op == 0x33
             y = b if reg else imm & MASK

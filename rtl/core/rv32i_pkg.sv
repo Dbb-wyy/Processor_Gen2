@@ -1,7 +1,7 @@
 package rv32i_pkg;
     typedef enum logic [3:0] {
         INVALID, REG_OP, IMM_OP, LUI, AUIPC, JAL, JALR, BRANCH,
-        LOAD, STORE, FENCE, ECALL, EBREAK
+        LOAD, STORE, FENCE, ECALL, EBREAK, MD_OP
     } kind_t;
     typedef struct packed {
         kind_t kind;
@@ -22,7 +22,7 @@ package rv32i_pkg;
         logic [31:0] tval;
     } result_t;
 
-    function automatic decode_t decode(input logic [31:0] i);
+    function automatic decode_t decode(input logic [31:0] i, input logic m_en);
         decode_t d;
         logic [6:0] f7;
         d='0;
@@ -33,6 +33,7 @@ package rv32i_pkg;
         case(i[6:0])
             7'h33: begin
                 d.alt=i[30];
+                if(m_en && f7==1) d.kind=MD_OP;
                 if(f7==0 || (f7==32 && (d.f3==0 || d.f3==5))) d.kind=REG_OP;
             end
             7'h13: begin
@@ -68,9 +69,9 @@ package rv32i_pkg;
             end
             default: d.kind=INVALID;
         endcase
-        d.use_a=d.kind inside {REG_OP,IMM_OP,JALR,BRANCH,LOAD,STORE};
-        d.use_b=d.kind inside {REG_OP,BRANCH,STORE};
-        d.we=d.rd!=0 && (d.kind inside {REG_OP,IMM_OP,LUI,AUIPC,JAL,JALR,LOAD});
+        d.use_a=d.kind inside {MD_OP,REG_OP,IMM_OP,JALR,BRANCH,LOAD,STORE};
+        d.use_b=d.kind inside {MD_OP,REG_OP,BRANCH,STORE};
+        d.we=d.rd!=0 && (d.kind inside {MD_OP,REG_OP,IMM_OP,LUI,AUIPC,JAL,JALR,LOAD});
         return d;
     endfunction
 

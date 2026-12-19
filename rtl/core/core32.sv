@@ -2,6 +2,7 @@
 // this milestone. Synchronous exceptions report to trace and vector to 0.
 module core32 #(
     parameter logic [31:0] RESET_PC=0,
+    parameter bit M_EN=0,
     parameter bit TRACE_EN=1
 )(
     `include "core_ports.svh"
@@ -24,7 +25,7 @@ module core32 #(
     result_t ex,m,w;
     logic xv,mv,wv,xfault;
     logic [31:0] xpc,xinsn,xa,xb;
-    assign id=decode(insn);
+    assign id=decode(insn,M_EN);
 
     // WB owns a memory instruction only after its request has handshaken.
     wire wmem=w.load || w.store;
@@ -45,7 +46,11 @@ module core32 #(
     wire advance_m=mv && wspace && (!mmem || d_req_ready_i) && !trap;
     wire mspace=!mv || advance_m;
     // Even an empty MEM slot cannot accept a consumer awaiting WB data.
-    wire advance_x=xv && mspace && wspace && !trap;
+    logic [31:0] md_value;
+    logic md_done;
+    wire md_active=M_EN && xv && x.kind==MD_OP && !xfault;
+    wire x_ready=!md_active || md_done;
+    wire advance_x=xv && x_ready && mspace && wspace && !trap;
     logic ex_redirect;
     wire change=advance_x && !ex.fault && ex_redirect;
     assign redirect=trap || change;
@@ -62,7 +67,7 @@ module core32 #(
     // WB->ID path bypasses a load directly into the EX input registers.
     wire wait_load=mv && m.load && m.we &&
         ((id.use_a && id.ra==m.rd) || (id.use_b && id.rb==m.rd));
-    assign issue=!wait_load && iv && mspace && wspace && !hazard && !redirect && !rst_i;
+    assign issue=x_ready && !wait_load && iv && mspace && wspace && !hazard && !redirect && !rst_i;
 
     // Nearest producer wins. If a load is delayed in WB the held EX
     // instruction cannot advance until the successful response arrives.
@@ -73,7 +78,16 @@ module core32 #(
     endfunction
     wire [31:0] a=bypass(x.ra,xa);
     wire [31:0] b=bypass(x.rb,xb);
-    execute32 execute(.d(x),.pc(xpc),.insn(xinsn),.a,.b,.fetch_fault(xfault),.redirect(ex_redirect),.r(ex));
+    if(M_EN) begin : m_ext
+        logic busy;
+        muldiv unit(.clk(clk_i),.rst(rst_i),.kill(trap),
+            .start(md_active && !busy),.take(advance_x && md_active),
+            .op(x.f3),.a,.b,.busy,.done(md_done),.value(md_value));
+    end else begin : base_only
+        assign md_done=0;
+        assign md_value=0;
+    end
+    execute32 execute(.md_value,.d(x),.pc(xpc),.insn(xinsn),.a,.b,.fetch_fault(xfault),.redirect(ex_redirect),.r(ex));
 
     always_ff @(posedge clk_i) begin
         if(rst_i || trap) begin

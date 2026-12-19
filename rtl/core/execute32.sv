@@ -2,6 +2,7 @@ module execute32(
     input rv32i_pkg::decode_t d,
     input logic [31:0] pc,insn,a,b,
     input logic fetch_fault,
+    input logic [31:0] md_value,
     output logic redirect,
     output rv32i_pkg::result_t r
 );
@@ -36,6 +37,7 @@ module execute32(
         r.we=d.we; r.rd=d.rd; r.f3=d.f3;
         case(d.kind)
             REG_OP,IMM_OP: r.value=alu;
+            MD_OP: r.value=md_value;
             LUI: r.value=d.imm;
             AUIPC: r.value=target;
             JAL,JALR: begin
