@@ -8,7 +8,7 @@ module irq_boot_tb #(parameter int HZ=100000000);
     always #1 clk=!clk;
     mini_soc #(.MACHINE(1),.CLK_HZ(HZ),.ROM_FILE("rv32i/jump/image.mem"),
                .RAM_FILE("rv32imc_zicsr_zifencei/app/image.mem"))
-        dut(.clk,.rst,.sources,.trace(t),.uart_tx_o(tx));
+        dut(.clk,.rst,.sources,.trace(t),.uart_rx_i(1'b1),.uart_tx_o(tx));
     int cycles,interrupts,returns,claims,completions;
     logic [31:0] expected_pc,return_pc;
     always @(posedge clk) if(!rst) begin

@@ -12,5 +12,5 @@ module irq_shell #(parameter string ROM_FILE="",RAM_FILE="")(
         rst<=rst_i; sources<=sources_i; tx_o<=tx; trace_o<=trace;
     end
     mini_soc #(.ROM_FILE(ROM_FILE),.RAM_FILE(RAM_FILE),.MACHINE(1),.CLK_HZ(100000000))
-        soc(.uart_tx_o(tx),.*);
+        soc(.uart_rx_i(1'b1),.uart_tx_o(tx),.*);
 endmodule

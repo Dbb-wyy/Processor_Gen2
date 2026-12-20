@@ -13,7 +13,7 @@ module davinci_lite(
     logic soc_reset=1;
     always_ff @(posedge sys_clk) soc_reset<=reset_pipe[3];
     mini_soc #(.ROM_FILE("jump.mem"),.RAM_FILE("app.mem")) soc(
-        .clk(sys_clk),.rst(soc_reset),.sources(32'b0),.uart_tx_o(uart_txd),.trace());
+        .clk(sys_clk),.rst(soc_reset),.sources(32'b0),.uart_rx_i(1'b1),.uart_tx_o(uart_txd),.trace());
     wire matched,again,failed;
     uart_observer monitor(.clk(sys_clk),.rst(soc_reset),.tx(uart_txd),.*);
 `ifdef SYNTHESIS

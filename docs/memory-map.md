@@ -31,7 +31,9 @@ ID 0 表示无请求，16–32 留作扩展。以下为当前已定义的寄存�
 | 寄存器 | 地址 | 访问 | 说明 |
 |---|---|---|---|
 | UART0_TXDATA | 0x30000000 | WO | 写低 8 位，兼容第一代 |
-| UART0_STATUS | 0x30000004 | RO | bit0 TXE，bit1 TC |
+| UART0_STATUS | 0x30000004 | RO | bit0 TXE、1 TC、2 RXNE、3 帧错误、4 溢出，RX 需开启接收模块 |
+| UART0_RXDATA | 0x30000008 | RO | 低 8 位，读取弹出，空读报错 |
+| UART0_RXCTRL | 0x3000000C | RW | bit0 接收中断使能，bit1 写 1 清错误 |
 | MTIMER_TIME_LO | 0x30006000 | RW | mtime 低 32 位，1 MHz |
 | MTIMER_TIME_HI | 0x30006004 | RW | mtime 高 32 位 |
 | MTIMER_CMP_LO | 0x30006008 | RW | mtimecmp 低 32 位，复位全 1 |

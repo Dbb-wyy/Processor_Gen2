@@ -43,6 +43,8 @@ package soc_map_pkg;
   localparam logic [31:0] MSIP_BASE = 32'h3000B000;
   localparam logic [31:0] UART0_TXDATA_ADDR = 32'h30000000;
   localparam logic [31:0] UART0_STATUS_ADDR = 32'h30000004;
+  localparam logic [31:0] UART0_RXDATA_ADDR = 32'h30000008;
+  localparam logic [31:0] UART0_RXCTRL_ADDR = 32'h3000000C;
   localparam logic [31:0] MTIMER_TIME_LO_ADDR = 32'h30006000;
   localparam logic [31:0] MTIMER_TIME_HI_ADDR = 32'h30006004;
   localparam logic [31:0] MTIMER_CMP_LO_ADDR = 32'h30006008;

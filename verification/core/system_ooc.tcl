@@ -4,7 +4,7 @@ while {[gets $f src] >= 0} {read_verilog -sv $root/$src}
 close $f
 foreach unit {rv32i_pkg fetch32 expand16 align16 execute32 muldiv machine core32} {read_verilog -sv $root/rtl/core/$unit.sv}
 if {$argv eq "irq_soc"} {
-    foreach unit {uart_tx mtimer plic32} {read_verilog -sv $root/rtl/peripherals/$unit.sv}
+    foreach unit {uart_tx uart_rx mtimer plic32} {read_verilog -sv $root/rtl/peripherals/$unit.sv}
     read_verilog -sv $root/rtl/soc/mini_soc.sv
     read_verilog -sv $root/verification/soc/irq_shell.sv
     synth_design -top irq_shell -include_dirs $root/rtl/core -part xc7a35tfgg484-2 -mode out_of_context -generic ROM_FILE=rom.mem -generic RAM_FILE=ram.mem

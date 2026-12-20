@@ -4,7 +4,7 @@
 
 [工程路线](docs/roadmap.md) · [系统架构](docs/architecture.md) · [M03 冻结清单](docs/m03-freeze.md) · [地址映射](docs/memory-map.md)
 
-[单链测试](docs/m04-bscan.md)和[双链 DTM](docs/m04-dtm.md)已完成实板验证。[裸机工具](docs/m04-firmware.md)可生成镜像。[存储和互连](docs/m05-fabric.md)已通过功能仿真和 100 MHz 独立时序验证，[M06 五级核](docs/m06-core.md)已通过指令比对及 100 MHz 联合独立实现。[M07 板级验证](docs/m07-bringup.md)已在 50 MHz 下通过，实测连续 1,000 行串口输出。[M08.1 乘除法](docs/m08-muldiv.md)已通过 RV32IM 核级回归。[M08.2 压缩指令](docs/m08-rvc.md)的五级 RV32IMC 直通版已通过功能仿真和 100 MHz 联合独立布线检查，带缓冲版保留为备选。[M08.3 机器模式](docs/m08-machine.md)已接入五级核。[M08.4 中断外设](docs/m08-irqs.md)已通过 C 程序仿真及 100 MHz 联合独立时序检查。主 XPR 仍是初始工程，实验使用独立批处理构建。
+[单链测试](docs/m04-bscan.md)和[双链 DTM](docs/m04-dtm.md)已完成实板验证。[裸机工具](docs/m04-firmware.md)可生成镜像。[存储和互连](docs/m05-fabric.md)已通过功能仿真和 100 MHz 独立时序验证，[M06 五级核](docs/m06-core.md)已通过指令比对及 100 MHz 联合独立实现。[M07 板级验证](docs/m07-bringup.md)已在 50 MHz 下通过，实测连续 1,000 行串口输出。[M08.1 乘除法](docs/m08-muldiv.md)已通过 RV32IM 核级回归。[M08.2 压缩指令](docs/m08-rvc.md)的五级 RV32IMC 直通版已通过功能仿真和 100 MHz 联合独立布线检查，带缓冲版保留为备选。[M08.3 机器模式](docs/m08-machine.md)已接入五级核。[M08.4 中断外设](docs/m08-irqs.md)已通过 C 程序仿真及 100 MHz 联合独立时序检查。[M09 串口引导](docs/m09-loader.md)已在同一位流下实测两份应用，见[暂停点与后续工作](docs/roadmap.md)。主 XPR 仍是初始工程，实验使用独立批处理构建。
 
 ## 离线检查
 
