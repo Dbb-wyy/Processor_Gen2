@@ -1,48 +1,91 @@
 # Processor_gen2
 
-面向正点原子达芬奇 Lite（XC7A35T-FGG484-2）的五级流水线 RISC-V SoC 项目。目标是运行 GCC 编译的 RV32IMC_Zicsr_Zifencei 裸机程序和 FreeRTOS。
+**English** · [简体中文](README.zh-CN.md)
 
-[工程路线](docs/roadmap.md) · [系统架构](docs/architecture.md) · [M03 冻结清单](docs/m03-freeze.md) · [地址映射](docs/memory-map.md)
+A five-stage RISC-V SoC written in SystemVerilog for the Xilinx Artix-7 XC7A35T. It runs GCC-compiled bare-metal C programs and includes a FreeRTOS port, an SD bootloader, and a UART shell.
 
-[单链测试](docs/m04-bscan.md)和[双链 DTM](docs/m04-dtm.md)已完成实板验证。[裸机工具](docs/m04-firmware.md)可生成镜像。[存储和互连](docs/m05-fabric.md)已通过功能仿真和 100 MHz 独立时序验证，[M06 五级核](docs/m06-core.md)已通过指令比对及 100 MHz 联合独立实现。[M07 板级验证](docs/m07-bringup.md)已在 50 MHz 下通过，实测连续 1,000 行串口输出。[M08.1 乘除法](docs/m08-muldiv.md)已通过 RV32IM 核级回归。[M08.2 压缩指令](docs/m08-rvc.md)的五级 RV32IMC 直通版已通过功能仿真和 100 MHz 联合独立布线检查，带缓冲版保留为备选。[M08.3 机器模式](docs/m08-machine.md)已接入五级核。[M08.4 中断外设](docs/m08-irqs.md)已通过 C 程序仿真及 100 MHz 联合独立时序检查。[M09 串口引导](docs/m09-loader.md)已在同一位流下实测两份应用，见[暂停点与后续工作](docs/roadmap.md)。主 XPR 仍是初始工程，实验使用独立批处理构建。
+I built this project to explore how AI can accelerate the design, integration, and verification of complex RTL systems while I learn processor design along the way.
 
-[M10 离线验证](docs/m10-offline.md)覆盖扩展 SoC、DMA、SDHC、FatFs、Flash 只读启动、FreeRTOS Shell 和 C2 仿真调试。板上基线仍为 M09。
+**Current status** · The full SoC meets **100 MHz** timing after routing in Vivado. Hardware tests on the Da Vinci Lite board cover the **50 MHz** baseline, including UART loading and execution of two C applications. The full 100 MHz system still awaits hardware validation.
 
-[M11 整机离线验收](docs/m11-simulation.md)通过双仿真器专项回归和板级 XSim。调试版与普通版均已通过 100 MHz Vivado 布线后时序检查。
+[Run a simulation](#quick-start) · [Explore the RTL](#system-design) · [Check verification results](#verification) · [Memory map](docs/memory-map.md)
 
-## 离线检查
+## Quick start
 
-在项目根目录运行下列命令。需要 Python 3、PyYAML、Verilator、C++ 编译器、Make、RISC-V 裸机 GCC 工具链和 OpenOCD。默认交叉编译前缀为 `riscv64-unknown-elf-`。
+Run the CPU regression from the repository root on Linux. It requires Python 3 with PyYAML, Verilator, Make, a C++ compiler, and a bare-metal RISC-V GCC toolchain with Binutils and RV32 support. No FPGA or Vivado installation is needed.
 
 ```sh
-sh tools/check_m03.sh
-sh tools/check_firmware.sh
-sh tools/check_memory.sh
-sh tools/check_bus.sh
-sh tools/check_fabric.sh
-sh tools/check_core.sh
-sh tools/check_muldiv.sh
-sh tools/check_core.sh rv32im
-sh tools/check_core.sh rv32imc
-sh tools/check_core.sh rv32imc_queue
+# Override CROSS_COMPILE if your toolchain uses a different prefix.
+export CROSS_COMPILE=riscv64-unknown-elf-
 sh tools/check_core.sh machine
-sh tools/check_irq_units.sh
-sh tools/check_irq_soc.sh
 ```
 
-另可在已加载 Vivado 环境的终端运行乘法器独立综合。开发环境使用 Vivado 2025.2.1。
+The script builds firmware, simulates the five-stage core, and compares its execution trace against a [Python reference model](verification/core/reference.py). A successful run ends with the following line.
+
+```text
+PASS: 152 runs, 14644 trace events compared
+```
+
+## System design
+
+The CPU executes from on-chip memory. Instruction fetches and data accesses use separate ports. Peripheral accesses go through an AXI4-Lite to APB4 bridge. DMA and the debug module share access to main RAM through an arbiter.
+
+| Subsystem | Implementation |
+| --- | --- |
+| [CPU](rtl/core/core32.sv) | Single-issue, in-order RV32IMC_Zicsr_Zifencei with forwarding, hazard detection, and machine-mode traps |
+| [Memory and interconnect](rtl/bus/fabric.sv) | 16 KiB boot ROM, 4 KiB boot RAM, 128 KiB main RAM, no cache |
+| [Peripherals](rtl/peripherals/) | UART, SPI, I²C, GPIO, two timers, four PWM outputs, watchdog, machine timer, and 32-source PLIC |
+| [DMA](rtl/peripherals/dma8.sv) | Eight channels, with six connected to UART, SPI, and I²C and two reserved for expansion |
+| [Debug](rtl/debug/) | Optional JTAG transport via BSCANE2 USER2/USER3, halt, single-step, breakpoints, and memory access |
+| [FPGA top](rtl/platform/davinci_soc.sv) | ALIENTEK Da Vinci Lite, XC7A35T-FGG484-2, 50 MHz oscillator and MMCM supplying 100 MHz |
+
+### From reset to the shell
+
+The [boot ROM](software/boot/sd_boot.c) looks for `BOOT.BIN` on a FAT32 SD card and checks the image before transferring control to RAM. If boot fails, it falls back to the [UART loader](software/boot/uart.c). A separate build supports read-only Flash boot.
+
+In simulation, the [FreeRTOS shell](software/rtos/shell.c) can write a file with `put hello`, read it back with `get`, and request a software reset to launch `APP.BIN` with `boot`. The [filesystem test](tools/check_fs.sh) exercises this sequence with an SD card model.
+
+## Verification
+
+| Scope | Verified result |
+| --- | --- |
+| [Physical board](docs/m09-loader.md) | 50 MHz baseline. Two applications loaded over UART without changing the bitstream, invalid images rejected, native JTAG reconfiguration tested |
+| [SoC simulation](docs/m10-offline.md) | Concurrent UART and SPI DMA, SDHC and Flash models, FAT32, FreeRTOS scheduling, and OpenOCD/GDB through a simulated TAP |
+| [Full-system verification](docs/m11-simulation.md) | Verilator and XSim cross-checks for forwarding and peripheral traffic. Board-level XSim covers MMCM relock and UART fallback. Both debug configurations meet post-route timing |
+
+### FPGA utilization at 100 MHz
+
+Vivado 2025.2.1 post-route results for the full SoC. WNS and WHS are the worst setup and hold slack, respectively.
+
+| Debug | LUT | FF | BRAM36 | DSP48E1 | WNS | WHS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Enabled | 7,040 | 4,357 | 37 | 4 | +0.034 ns | +0.035 ns |
+| Disabled | 6,067 | 3,722 | 37 | 4 | +0.209 ns | +0.035 ns |
+
+The debug build has only 34 ps of setup margin. Recheck timing after changing RTL, constraints, or the Vivado version.
+
+## Reproduce the full build
+
+Use the batch scripts for the current design. The root Vivado project is the initial scaffold. Generated files go under `build/`.
+
+For the full regression, install OpenOCD with `remote_bitbang`, `gdb-multiarch`, and `mkfs.fat`. Load the Vivado environment for XSim and FPGA implementation. The build also uses two external source trees that are not bundled here. Set these variables to match your installation.
 
 ```sh
-sh tools/check_mul_ooc.sh
+export FREERTOS_KERNEL=/path/to/FreeRTOS/Source  # Kernel V10.3.1
+export XILFFS_SRC=/path/to/xilffs_v5_5/src       # FatFs R0.15a
+
+sh tools/check_offline.sh  # SoC and firmware regression
+sh tools/check_tap.sh      # OpenOCD and GDB via a simulated TAP
+sh tools/check_dual.sh     # Selected tests on Verilator and XSim
+sh tools/board/sim.sh      # Board-level simulation with Xilinx primitives
+sh tools/board/impl.sh     # Synthesis, place and route, and report checks
 ```
 
-## 目录约定
+These commands run without a board and do not program the FPGA or Flash. See the [dependency notes](docs/m10-offline.md) and [timing and CDC checks](docs/m11-simulation.md) for details. Most design notes are in Chinese.
 
-- `config/` 存放 SoC 映射源和 OpenOCD 目标配置。
-- `rtl/` 存放 SystemVerilog 接口和生成的地址包。
-- `verification/` 存放协议、时序和运算单元验证样例。
-- `software/` 存放板级支持代码。
-- `tools/` 存放生成与验证脚本。
-- `docs/` 存放规格、评审记录和讲义。
+## Working with the source
 
-修改 `config/soc.yaml` 后运行 `python3 tools/gen_soc.py`，将更新后的地址表、SystemVerilog 包与 C 头文件一并提交。
+- Start at [io_soc.sv](rtl/soc/io_soc.sv) to trace connections between the CPU, peripherals, memory, and debug module.
+- Browse [C examples](software/examples/), the [BSP](software/bsp/), and [testbenches](verification/).
+- Edit [config/soc.yaml](config/soc.yaml) to change the address map. Run `python3 tools/gen_soc.py` and commit the generated SystemVerilog package, C header, and memory map together.
+- See the [architecture notes](docs/architecture.md) and [roadmap](docs/roadmap.md) for design decisions and outstanding board tests.
