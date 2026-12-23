@@ -4,6 +4,9 @@ module uart_tx #(parameter int CLK_HZ=50000000, BAUD=115200)(
     input logic clk,rst,
     input lite_pkg::apb_t p,
     output lite_pkg::apb_rsp_t q,
+    input logic dma_owned,dma_push,
+    input logic [7:0] dma_data,
+    output logic dma_ready,
     output logic tx
 );
     import soc_map_pkg::*;
@@ -13,7 +16,8 @@ module uart_tx #(parameter int CLK_HZ=50000000, BAUD=115200)(
     logic [9:0] frame;
     logic [3:0] left;
     wire empty=left==0;
-    wire send=p.addr==UART0_TXDATA_ADDR && p.write && p.strb==4'hf && empty;
+    assign dma_ready=empty;
+    wire send=!dma_owned && p.addr==UART0_TXDATA_ADDR && p.write && p.strb==4'hf && empty;
     wire status=p.addr==UART0_STATUS_ADDR && !p.write;
     assign tx=frame[0];
     assign q.ready=1;
@@ -22,8 +26,8 @@ module uart_tx #(parameter int CLK_HZ=50000000, BAUD=115200)(
     always_ff @(posedge clk) begin
         if(rst) begin
             timer<=0; frame<='1; left<=0;
-        end else if(p.sel && p.enable && send) begin
-            frame<={1'b1,p.wdata[7:0],1'b0};
+        end else if(dma_owned ? dma_push && empty : p.sel && p.enable && send) begin
+            frame<={1'b1,(dma_owned ? dma_data : p.wdata[7:0]),1'b0};
             left<=10;
             timer<=N'(DIV-1);
         end else if(!empty) begin

@@ -7,7 +7,7 @@ module irq_unit_tb;
     lite_pkg::apb_rsp_t qp,qt,q;
     always #1 clk=!clk;
     plic32 controller(.q(qp),.*);
-    mtimer #(.CLK_HZ(50000000)) timer(.q(qt),.*);
+    mtimer #(.CLK_HZ(50000000)) timer(.freeze(1'b0),.q(qt),.*);
     assign q=p.addr[31:24]==PLIC_BASE[31:24] ? qp : qt;
 
     task automatic access(input logic [31:0] addr,input bit wr,input logic [31:0] value,

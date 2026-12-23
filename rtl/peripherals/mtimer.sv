@@ -1,7 +1,7 @@
 // Synchronous 1 us clock enable. RV32 code reads high-low-high and
 // programs compare as low=~0, high, low to avoid transient deadlines.
 module mtimer #(parameter int CLK_HZ=50000000)(
-    input logic clk,rst,
+    input logic clk,rst,freeze,
     input lite_pkg::apb_t p,
     output lite_pkg::apb_rsp_t q,
     output logic msip,mtip
@@ -31,7 +31,7 @@ module mtimer #(parameter int CLK_HZ=50000000)(
         if(rst) begin
             phase<=0; mtime<=0; compare_time<='1;
             msip<=0; mtip<=0;
-        end else begin
+        end else if(!freeze) begin
             phase<=tick ? 0 : phase+1'b1;
             mtip<=mtime>=compare_time;
             if(wr && p.addr==MTIMER_TIME_LO_ADDR) mtime[31:0]<=p.wdata;

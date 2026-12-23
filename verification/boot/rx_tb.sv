@@ -6,7 +6,7 @@ module rx_tb;
     lite_pkg::apb_t p;
     lite_pkg::apb_rsp_t q,tx_rsp;
     assign tx_rsp={1'b1,p.addr!=UART0_STATUS_ADDR,32'd3};
-    uart_rx #(.CLK_HZ(6400000),.BAUD(100000)) dut(.*);
+    uart_rx #(.CLK_HZ(6400000),.BAUD(100000)) dut(.dma_owned(1'b0),.dma_pop(1'b0),.dma_valid(),.dma_data(),.*);
     task automatic put(input byte d,input int period,input bit bad=0);
         rx=0; repeat(period) @(negedge clk);
         for(int i=0;i<8;i++) begin rx=d[i]; repeat(period) @(negedge clk); end

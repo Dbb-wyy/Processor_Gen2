@@ -1,4 +1,4 @@
-// Simulation harness pulses external source 32 before main enables it.
+// Default: simulation source 32. With UART_IRQ: send ASCII U after READY.
 #include <stdint.h>
 #include "soc_map.h"
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
@@ -28,8 +28,14 @@ static void handler(void) {
         deadline(UINT64_MAX);
     } else if (cause==0x8000000bu) {
         uint32_t id=REG(SOC_PLIC_CLAIM_COMPLETE_ADDR);
-        REG(SOC_PLIC_CLAIM_COMPLETE_ADDR)=id;
+#ifdef UART_IRQ
+        REG(SOC_UART0_RXCTRL_ADDR)=0;
+        if (id!=SOC_UART0_IRQ || (REG(SOC_UART0_STATUS_ADDR)&28)!=4 ||
+            REG(SOC_UART0_RXDATA_ADDR)!='U') sequence=UINT32_MAX;
+#else
         if (id!=32) sequence=UINT32_MAX;
+#endif
+        REG(SOC_PLIC_CLAIM_COMPLETE_ADDR)=id;
     } else {
         for (;;) {}
     }
@@ -43,8 +49,18 @@ int main(void) {
     while (sequence!=3) {}
     deadline(time_us()+20);
     while (sequence!=0x37) {}
+#ifdef UART_IRQ
+    REG(SOC_PLIC_PRIO1_ADDR)=5;
+    REG(SOC_PLIC_ENABLE0_ADDR)=1u<<SOC_UART0_IRQ;
+    REG(SOC_UART0_RXCTRL_ADDR)=3;
+    for (const char *s="READY\r\n"; *s; ++s) {
+        while (!(REG(SOC_UART0_STATUS_ADDR)&1)) {}
+        REG(SOC_UART0_TXDATA_ADDR)=*s;
+    }
+#else
     REG(SOC_PLIC_PRIO1_ADDR+31*4)=5;
     REG(SOC_PLIC_ENABLE1_ADDR)=1;
+#endif
     while (sequence!=0x37b) {}
     for (const char *s="IRQ PASS\r\n"; *s; ++s) {
         while (!(REG(SOC_UART0_STATUS_ADDR)&1)) {}

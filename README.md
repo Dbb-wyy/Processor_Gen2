@@ -6,6 +6,10 @@
 
 [单链测试](docs/m04-bscan.md)和[双链 DTM](docs/m04-dtm.md)已完成实板验证。[裸机工具](docs/m04-firmware.md)可生成镜像。[存储和互连](docs/m05-fabric.md)已通过功能仿真和 100 MHz 独立时序验证，[M06 五级核](docs/m06-core.md)已通过指令比对及 100 MHz 联合独立实现。[M07 板级验证](docs/m07-bringup.md)已在 50 MHz 下通过，实测连续 1,000 行串口输出。[M08.1 乘除法](docs/m08-muldiv.md)已通过 RV32IM 核级回归。[M08.2 压缩指令](docs/m08-rvc.md)的五级 RV32IMC 直通版已通过功能仿真和 100 MHz 联合独立布线检查，带缓冲版保留为备选。[M08.3 机器模式](docs/m08-machine.md)已接入五级核。[M08.4 中断外设](docs/m08-irqs.md)已通过 C 程序仿真及 100 MHz 联合独立时序检查。[M09 串口引导](docs/m09-loader.md)已在同一位流下实测两份应用，见[暂停点与后续工作](docs/roadmap.md)。主 XPR 仍是初始工程，实验使用独立批处理构建。
 
+[M10 离线验证](docs/m10-offline.md)覆盖扩展 SoC、DMA、SDHC、FatFs、Flash 只读启动、FreeRTOS Shell 和 C2 仿真调试。板上基线仍为 M09。
+
+[M11 整机离线验收](docs/m11-simulation.md)通过双仿真器专项回归和板级 XSim。调试版与普通版均已通过 100 MHz Vivado 布线后时序检查。
+
 ## 离线检查
 
 在项目根目录运行下列命令。需要 Python 3、PyYAML、Verilator、C++ 编译器、Make、RISC-V 裸机 GCC 工具链和 OpenOCD。默认交叉编译前缀为 `riscv64-unknown-elf-`。

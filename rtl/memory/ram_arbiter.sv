@@ -1,6 +1,6 @@
 // CPU also uses the local boot regions. Upstream must stop new CPU/DMA requests and drain before
 // switching to debug. A stalled grant may not be revoked by a mode change.
-module ram_arbiter(
+module ram_arbiter #(parameter bit EARLY_GRANT=0)(
     input logic clk, rst, debug_mode,
     input core_types_pkg::data_req_t cpu,dma,dbg,
     output logic cpu_ready,dma_ready,dbg_ready,
@@ -22,7 +22,7 @@ module ram_arbiter(
     always_comb begin
         if(locked) grant=held;
         else if(debug_mode) grant=DBG;
-        else if(dma.valid && (!cpu.valid || turn)) grant=DMA;
+        else if(dma.valid && (turn || (!EARLY_GRANT && !cpu.valid))) grant=DMA;
         else grant=CPU;
         case(grant)
             DBG: chosen=dbg;
@@ -58,7 +58,7 @@ module ram_arbiter(
     assign cpu_ready=grant==CPU && space && (!allowed || tx_ready);
     assign dma_ready=grant==DMA && space && (!allowed || tx_ready);
     assign dbg_ready=grant==DBG && space && (!allowed || tx_ready);
-    assign idle=!locked && !outstanding && !requesting;
+    assign idle=!locked && !outstanding && !requesting && !(EARLY_GRANT && dma.valid && !debug_mode);
     always_ff @(posedge clk) begin
         if(rst) begin
             locked<=0;
@@ -67,6 +67,10 @@ module ram_arbiter(
             owner<=CPU;
             turn<=0;
         end else begin
+            // Keep CPU.valid out of the address mux and IF collision comparator.
+            // With no CPU request, an unreserved DMA offer waits at most one
+            // extra arbitration cycle. A held grant still has priority.
+            if(EARLY_GRANT && !debug_mode && dma.valid && !cpu.valid) turn<=1;
             if(requesting && !accept) begin
                 locked<=1;
                 held<=grant;

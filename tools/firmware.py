@@ -12,6 +12,8 @@ parser.add_argument("mode", choices=("boot", "app", "jump"))
 parser.add_argument("sources", nargs="*", type=Path)
 parser.add_argument("--isa", choices=("rv32i","rv32im","rv32imc","rv32imc_zicsr_zifencei"), default="rv32i")
 parser.add_argument("--output", type=Path, default=root/"build"/"firmware")
+parser.add_argument("-D", action="append", default=[], dest="defines")
+parser.add_argument("-I", action="append", default=[], type=Path, dest="includes")
 args = parser.parse_args()
 regions = yaml.safe_load((root/"config/soc.yaml").read_text())["regions"]
 boot = args.mode != "app"
@@ -39,7 +41,8 @@ if args.mode == "jump":
 run("gcc","-march="+args.isa,"-mabi=ilp32","-Os","-ffreestanding","-fno-builtin",
     "-fno-tree-loop-distribute-patterns","-nostdlib","-static","-msmall-data-limit=0",
     "-I",root/"software/bsp/include","-T",rt/"image.ld","-Wl,--build-id=none,-Map=image.map",
-    *runtime,*sources,"-lgcc","-o","image.elf")
+    *("-I"+str(d.resolve()) for d in args.includes),
+    *("-D"+d for d in args.defines),*runtime,*sources,"-lgcc","-o","image.elf")
 run("size","image.elf")
 run("objcopy","-O","binary","image.elf","image.bin")
 with (out/"image.dump").open("w") as f:

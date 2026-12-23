@@ -5,7 +5,7 @@ module uart_apb_tb;
     logic tx;
     apb_t p;
     apb_rsp_t q;
-    uart_tx #(.CLK_HZ(1600000),.BAUD(100000)) dut(.*);
+    uart_tx #(.CLK_HZ(1600000),.BAUD(100000)) dut(.dma_owned(1'b0),.dma_push(1'b0),.dma_ready(),.dma_data(8'b0),.*);
     task automatic tick;
         #5;clk=1;#5;clk=0;#1;
     endtask

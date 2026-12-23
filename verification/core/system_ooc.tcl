@@ -3,7 +3,15 @@ set f [open $root/tools/fabric.f r]
 while {[gets $f src] >= 0} {read_verilog -sv $root/$src}
 close $f
 foreach unit {rv32i_pkg fetch32 expand16 align16 execute32 muldiv machine core32} {read_verilog -sv $root/rtl/core/$unit.sv}
-if {$argv eq "irq_soc"} {
+if {$argv in {io_soc debug_soc}} {
+    set debug [expr {$argv eq "debug_soc"}]
+    foreach unit {uart_tx uart_rx mtimer plic32} {read_verilog -sv $root/rtl/peripherals/$unit.sv}
+    set f [open $root/tools/io.f r]
+    while {[gets $f src] >= 0} {read_verilog -sv $root/$src}
+    close $f
+    read_verilog -sv $root/rtl/soc/io_soc.sv
+    synth_design -top io_soc -include_dirs $root/rtl/core -part xc7a35tfgg484-2 -mode out_of_context -generic DEBUG_EN=$debug -generic CLK_HZ=100000000 -generic ROM_FILE=rom.mem -generic RAM_FILE=ram.mem
+} elseif {$argv eq "irq_soc"} {
     foreach unit {uart_tx uart_rx mtimer plic32} {read_verilog -sv $root/rtl/peripherals/$unit.sv}
     read_verilog -sv $root/rtl/soc/mini_soc.sv
     read_verilog -sv $root/verification/soc/irq_shell.sv

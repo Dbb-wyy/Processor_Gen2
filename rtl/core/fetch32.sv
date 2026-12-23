@@ -49,13 +49,15 @@ module fetch32 #(parameter logic [31:0] RESET_PC=0)(
                     old_addr<=req.addr;
                 end
             end
-            if(redirect) held<=0;
-            else if(arriving && take && (held || !consume)) begin
-                held<=1;
+            // Capture the word whenever the slot is empty. Only the valid
+            // bit needs the late decode/consume decision.
+            if(!held) begin
                 held_pc<=sent_pc;
                 held_insn<=rsp.rdata;
                 held_fault<=rsp.err;
-            end else if(consume) held<=0;
+            end
+            if(redirect || consume) held<=0;
+            else if(arriving && take) held<=1;
         end
     end
 endmodule

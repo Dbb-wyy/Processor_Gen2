@@ -4,6 +4,9 @@ module uart_rx #(parameter int CLK_HZ=50000000,BAUD=115200)(
     input lite_pkg::apb_t p,
     input lite_pkg::apb_rsp_t tx_rsp,
     output lite_pkg::apb_rsp_t q,
+    input logic dma_owned,dma_pop,
+    output logic dma_valid,
+    output logic [7:0] dma_data,
     output logic irq
 );
     import soc_map_pkg::*;
@@ -40,7 +43,9 @@ module uart_rx #(parameter int CLK_HZ=50000000,BAUD=115200)(
     logic frame_err,overrun,irq_en;
     wire valid=count!=0;
     wire access=p.sel && p.enable;
-    wire pop=access && p.addr==UART0_RXDATA_ADDR && !p.write && valid;
+    assign dma_valid=valid;
+    assign dma_data=fifo[rd];
+    wire pop=valid && (dma_owned ? dma_pop : access && p.addr==UART0_RXDATA_ADDR && !p.write);
     wire push=stop && sample && (count!=16 || pop);
     wire control=access && p.addr==UART0_RXCTRL_ADDR && p.write && p.strb==15;
     assign irq=irq_en && (valid || frame_err || overrun);
@@ -63,7 +68,7 @@ module uart_rx #(parameter int CLK_HZ=50000000,BAUD=115200)(
         case(p.addr)
             UART0_STATUS_ADDR: q.rdata[4:2]={overrun,frame_err,valid};
             UART0_RXDATA_ADDR: begin
-                q.err=p.write || !valid;
+                q.err=p.write || !valid || dma_owned;
                 q.rdata={24'b0,fifo[rd]};
             end
             UART0_RXCTRL_ADDR: begin

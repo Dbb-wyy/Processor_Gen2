@@ -1,4 +1,4 @@
-module arbiter_tb;
+module arbiter_tb #(parameter bit EARLY_GRANT=0);
     import core_types_pkg::*;
     import soc_map_pkg::*;
     logic clk=0,rst=1,debug_mode=0;
@@ -6,7 +6,7 @@ module arbiter_tb;
     rsp_t cpu_rsp,dma_rsp,dbg_rsp,rx;
     logic cpu_ready,dma_ready,dbg_ready,tx_ready,rx_ready,idle;
     logic cpu_take=1,dma_take=1,dbg_take=1;
-    ram_arbiter dut(.*);
+    ram_arbiter #(.EARLY_GRANT(EARLY_GRANT)) dut(.*);
     task automatic tick;
         #5;clk=1;#5;clk=0;#1;
     endtask
@@ -33,6 +33,10 @@ module arbiter_tb;
         dma='0;cpu='0;
         #1;assert(dma_rsp==rx);tick();rx='0;#1;assert(idle);
         dma={1'b1,APB_BASE,1'b1,4'hf,32'd9};
+        if(EARLY_GRANT) begin
+            #1;assert(!idle && !dma_ready && !tx.valid);
+            tick();
+        end
         #1;assert(!tx.valid && dma_ready);
         tick();dma='0;
         assert(dma_rsp.valid && dma_rsp.err && !rx_ready);

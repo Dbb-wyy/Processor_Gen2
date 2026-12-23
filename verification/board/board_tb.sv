@@ -1,0 +1,86 @@
+`timescale 1ns/1ps
+module board_tb #(parameter bit DEBUG_EN=1);
+    bit sys_clk,sys_rst_n,uart_rxd=1;
+    always #10 sys_clk=!sys_clk;
+    tri1 iic_scl,iic_sda;
+    tri1 [3:0] flash_dq;
+    wire [3:0] pwm_pin;
+    wire [1:0] led;
+    wire uart_txd,sd_clk,sd_cs,sd_mosi,flash_cs_n;
+    davinci_soc #(.DEBUG_EN(DEBUG_EN)) dut(.key(2'b11),.sd_cd(1'b1),.sd_miso(1'b1),.*);
+    integer edges=0,boots=0;
+    always @(posedge dut.clk) if(dut.external_rst===0) begin
+        if($isunknown({dut.soc.core.xv,dut.soc.core.mv,dut.soc.core.wv,dut.soc.core.issue}))
+            $fatal(1,"unknown pipeline control pc=%x",dut.soc.core.ipc);
+        if(dut.soc.core.xv && dut.soc.core.x.kind==rv32i_pkg::BRANCH &&
+           $isunknown({dut.soc.core.a,dut.soc.core.b,dut.soc.core.change}))
+            $fatal(1,"unknown branch operand pc=%x",dut.soc.core.xpc);
+    end
+    always @(posedge sd_clk) if(!dut.external_rst) edges++;
+    always @(posedge dut.clk) if(dut.external_rst===0) begin
+        if(dut.locked!==1 || flash_cs_n!==1 || iic_scl!==1 || iic_sda!==1)
+            $fatal(1,"clock or peripheral idle");
+        if(dut.soc.trace.valid && dut.soc.trace.kind!=core_types_pkg::RETIRE)
+            $fatal(1,"trap %x",dut.soc.trace.pc);
+    end
+    task automatic boot;
+        realtime start;
+        integer base;
+        base=edges;
+        sys_rst_n=1;
+        wait(dut.locked===1);
+        if(dut.external_rst!==1) $fatal(1,"early release");
+        repeat(3) @(posedge dut.clk);
+        if(dut.soc.external_rst!==1) $fatal(1,"missing synchronous reset");
+        wait(dut.external_rst===0);
+        @(posedge dut.clk); start=$realtime;
+        repeat(100) @(posedge dut.clk);
+        if($realtime-start!=1000.0) $fatal(1,"MMCM frequency");
+        wait(dut.soc.p.sel && dut.soc.p.enable && dut.soc.p.write &&
+            dut.soc.p.addr==soc_map_pkg::UART0_RXCTRL_ADDR);
+        if(edges-base<80 || sd_cs!==1 || pwm_pin!==4'bzzzz) $fatal(1,"SD init or PWM idle");
+        boots++;
+    endtask
+    task automatic send_byte(input byte value);
+        uart_rxd=0; #8680;
+        for(int i=0;i<8;i++) begin uart_rxd=value[i]; #8680; end
+        uart_rxd=1; #8680;
+    endtask
+    task automatic check_header;
+        byte value;
+        @(negedge uart_txd); #4340;
+        for(int i=0;i<8;i++) begin #8680; value[i]=uart_txd; end
+        #8680;
+        if(value!="H" || uart_txd!==1) $fatal(1,"UART header response %h",value);
+    endtask
+    initial begin
+        #400; boot();
+        fork
+            begin send_byte("G");send_byte("2");send_byte("U");send_byte("1");end
+            check_header();
+        join
+        #4000; sys_rst_n=0;
+        #500;
+        if(dut.locked!==0 || dut.external_rst!==1) $fatal(1,"reset assertion");
+        boot();
+        // Isolate pad timing from timer programming, covered by the APB TB.
+        @(negedge dut.clk);
+        force dut.oe=32'h00000f03;
+        force dut.pwm=4'ha;
+        force dut.dout=32'h1;
+        #1;
+        if(pwm_pin!==4'bzzzz) $fatal(1,"combinational PWM");
+        @(negedge dut.clk);
+        if(pwm_pin!==4'ha || led!==1) $fatal(1,"registered pads");
+        force dut.oe=32'h00000500;
+        force dut.pwm=4'h5;
+        @(negedge dut.clk);
+        if(pwm_pin!==4'bz1z1 || led!==0) $fatal(1,"pad enables");
+        release dut.pwm;
+        release dut.oe;
+        release dut.dout;
+        $display("PASS board 50 to 100 MHz, MMCM lock/reset/relock, SD clocks=%0d, UART G2U1 -> H, boots=%0d",edges,boots);
+        $finish;
+    end
+    initial #3000000 $fatal(1,"timeout lock=%b reset=%b pc=%x",dut.locked,dut.external_rst,dut.soc.core.ipc);
+endmodule

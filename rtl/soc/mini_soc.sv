@@ -24,16 +24,16 @@ module mini_soc #(parameter string ROM_FILE="", RAM_FILE="",
     lite_pkg::apb_rsp_t uart_q,tx_rsp;
     logic rx_irq;
     if(RX_EN) begin : receive
-        uart_rx #(.CLK_HZ(CLK_HZ)) receiver(.rx(uart_rx_i),.irq(rx_irq),.q(uart_q),.*);
+        uart_rx #(.CLK_HZ(CLK_HZ)) receiver(.rx(uart_rx_i),.irq(rx_irq),.q(uart_q),.dma_owned(1'b0),.dma_pop(1'b0),.dma_valid(),.dma_data(),.*);
     end else begin : tx_only
         assign uart_q=tx_rsp;
         assign rx_irq=0;
     end
-    uart_tx #(.CLK_HZ(CLK_HZ)) serial(.q(tx_rsp),.tx(uart_tx_o),.*);
+    uart_tx #(.CLK_HZ(CLK_HZ)) serial(.q(tx_rsp),.tx(uart_tx_o),.dma_owned(1'b0),.dma_push(1'b0),.dma_ready(),.dma_data(8'b0),.*);
     if(MACHINE) begin : irqs
         import soc_map_pkg::*;
         lite_pkg::apb_rsp_t timer_q,plic_q;
-        mtimer #(.CLK_HZ(CLK_HZ)) timer(.q(timer_q),.*);
+        mtimer #(.CLK_HZ(CLK_HZ)) timer(.freeze(1'b0),.q(timer_q),.*);
         plic32 controller(.sources(sources | {31'b0,rx_irq}),.q(plic_q),.*);
         always_comb begin
             if(p.addr[31:24]==PLIC_BASE[31:24]) q=plic_q;

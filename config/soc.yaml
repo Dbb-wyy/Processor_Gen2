@@ -43,3 +43,53 @@ registers:
     ENABLE1: [0x2004, RW, "位 0 对应 ID 32"]
     THRESHOLD: [0x200000, RW, "上下文 0"]
     CLAIM_COMPLETE: [0x200004, RW, "读领取，写完成，禁止调试器自动轮询"]
+  GPIO:
+    IN: [0, RO, "双级同步输入"]
+    OUT: [4, RW, "输出锁存"]
+    OE: [8, RW, "1 输出使能"]
+    SET: [12, WO, "写 1 置位输出"]
+    CLR: [16, WO, "写 1 清除输出"]
+    RISE: [20, RW, "上升沿使能"]
+    FALL: [24, RW, "下降沿使能"]
+    PENDING: [28, RW, "边沿挂起，写 1 清除"]
+  TIMER0: &timer
+    CTRL: [0, RW, "bit0 启动、1 IRQ、2/3 PWM A/B、4 单次。写入重启计数"]
+    PSC: [4, RW, "16 位，分频系数减一"]
+    TOP: [8, RW, "计数终值，含端点"]
+    CMPA: [12, RW, "计数小于该值输出高"]
+    CMPB: [16, RW, "计数小于该值输出高"]
+    COUNT: [20, RO, "当前计数"]
+    FLAG: [24, RW, "周期结束，写 1 清除"]
+  TIMER1: *timer
+  WDT:
+    LOAD: [0, RW, "超时周期数，运行时锁定"]
+    KEY: [4, WO, "写 0xA55A 启动或喂狗"]
+    COUNT: [8, RO, "剩余周期"]
+  SYSCTRL:
+    CAUSE: [0, RO, "1 外部复位、2 软件、4 WDT"]
+    FREEZE: [4, RW, "调试暂停时 bit0/1 冻结两路定时器、2 冻结 WDT，默认 7"]
+    RESET: [8, WO, "写 0x52535421 请求系统复位"]
+    BOOTSEL: [12, RW, "软件复位保留，0 BOOT.BIN、1 APP.BIN，外部或 WDT 复位清零"]
+  SPI0:
+    CTRL: [0, RW, "bit0 片选有效、1 RX 中断、2 丢弃 RX、3 DMA RX 自动发送 FF，模式 0"]
+    DIV: [4, RW, "半周期时钟数减一，16 位"]
+    TX: [8, WO, "低 8 位，MSB 先行"]
+    RX: [12, RO, "读弹出"]
+    STATUS: [16, RO, "bit0 可写、1 RX 有效、2 忙"]
+  I2C0:
+    DIV: [0, RW, "四分之一周期时钟数减一，最小 2"]
+    TX: [4, RW, "发送字节，含手工构造的地址字节"]
+    CMD: [8, WO, "bit0 START、1 STOP、2 读、3 读后 NACK、4 仅 STOP"]
+    RX: [12, RO, "接收字节"]
+    STATUS: [16, RW, "bit0 忙、1 完成、2 NACK、3 总线占用、4 超时，写 1 清完成与错误"]
+    IE: [20, RW, "bit0 完成中断"]
+  DMA:
+    CH0_CTRL: [0, RW, "每通道步长 32。bit0 EN、1 循环、2 递增、4:3 宽度 0/1/2 对应 1/2/4 字节、6:5 优先级、10:8 半程/完成/错误中断使能"]
+    CH0_BASE: [4, RW, "主 RAM 首地址，运行时锁定"]
+    CH0_LEN: [8, RW, "16 位传输次数，运行时锁定"]
+    CH0_LEFT: [12, RO, "本轮剩余次数"]
+    CH0_FLAGS: [16, RW, "位 0/1/2 半程/完成/错误，写 1 清除"]
+  QSPI:
+    READ: [0, WO, "位 23:0 起始字节地址，位 24 选择 0x6B 四线读，默认 0x03 单线读"]
+    STATUS: [4, RO, "位 0 忙、1 数据有效"]
+    DATA: [8, RO, "取出小端 32 位结果"]

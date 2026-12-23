@@ -2,16 +2,12 @@
 module core32 #(
     parameter logic [31:0] RESET_PC=0,
     parameter bit M_EN=0, C_EN=0, FETCH_QUEUE=0, SYS_EN=0,
-    parameter bit TRACE_EN=1
+    parameter bit TRACE_EN=1, DEBUG_EN=0
 )(
     `include "core_ports.svh"
 );
     import rv32i_pkg::*;
     import core_types_pkg::*;
-    assign halted_o=0;
-    assign resume_ack_o=0;
-    assign dbg_req_ready_o=0;
-    assign dbg_rsp_o='0;
 
     logic iv,ifault,issue,redirect;
     logic [31:0] ipc,insn,target;
@@ -85,19 +81,32 @@ module core32 #(
     wire [31:0] tval=access_error ? w.value : w.tval;
     logic [31:0] mtvec,mepc,arch_pc,irq_cause,csr_value;
     logic pending,locked,serial;
+    // Stop admission at ID and drain older instructions. A redirect cancels
+    // a speculative breakpoint before it can become a debug event.
+    logic [31:0] dpc;
+    logic [2:0] debug_cause;
+    logic debug_entry,debug_stop,resuming,suppress_irq,dbg_gpr_write;
+    wire [4:0] dbg_rd=dbg_req_i.regno[4:0];
+    wire [31:0] dbg_data=dbg_req_i.wdata;
+    wire [31:0] dbg_insn={dbg_req_i.regno[11:0],5'b0,3'b001,5'd1,7'h73};
+    wire dbg_access=DEBUG_EN && dbg_req_i.valid && dbg_req_ready_o;
+    wire dbg_csr=dbg_access && dbg_req_i.regno[15:12]==0 && legal_csr(dbg_insn);
+    wire dbg_csr_read=dbg_access && dbg_req_i.regno[15:12]==0 && legal_csr(dbg_insn | 32'h2000);
     // Once D.valid has been presented it cannot be withdrawn. WB owns
     // accepted transactions. Report an IRQ on its own empty WB boundary.
-    wire block_m=SYS_EN && pending && !locked;
+    wire block_m=SYS_EN && pending && !locked && !suppress_irq;
     wire interrupt=block_m && !wv;
     wire refetch=SYS_EN && retire && w.refetch;
-    wire flush=trap || interrupt || refetch;
+    wire flush=trap || interrupt || refetch || resuming;
     wire special=insn[6:0]==7'h73 || insn[6:0]==7'h0f;
     wire serial_ready=!SYS_EN || (!serial && (!special || !(xv || mv || wv)));
     if(SYS_EN) begin : privileged
         machine #(.RESET_PC(RESET_PC),.C_EN(C_EN),.M_EN(M_EN)) state_regs(
             .clk(clk_i),.rst(rst_i),.msip(msip_i),.mtip(mtip_i),.meip(meip_i),
-            .retire,.exception(trap),.interrupt,.mret(w.mret),.csr(w.csr),
-            .pc(w.pc),.npc(w.npc),.cause,.tval,.insn(w.insn),.operand(w.value),
+            .debug_halt(halted_o),.debug_resume(resuming),.debug_pc(dpc),
+            .debug_write(dbg_csr && dbg_req_i.write),
+            .retire,.exception(trap),.interrupt,.mret(w.mret),.csr(halted_o ? dbg_csr_read : w.csr),
+            .pc(w.pc),.npc(w.npc),.cause,.tval,.insn(halted_o ? dbg_insn : w.insn),.operand(halted_o ? dbg_data : w.value),
             .csr_value,.mtvec,.mepc,.arch_pc,.irq_cause,.pending);
         always_ff @(posedge clk_i) begin
             if(rst_i || flush) begin
@@ -132,30 +141,113 @@ module core32 #(
     logic ex_redirect;
     wire change=advance_x && !ex.fault && ex_redirect;
     assign redirect=flush || change;
-    assign target=(trap || interrupt) ? mtvec : refetch ? w.npc : ex.npc;
+    assign target=resuming ? dpc : (trap || interrupt) ? mtvec : refetch ? w.npc : ex.npc;
 
     // WB->ID bypass avoids relying on LUTRAM read-during-write behavior.
     (* ram_style="distributed" *) logic [31:0] regs [0:31];
     wire [31:0] ra=id.ra==0 ? 0 : writeback && w.rd==id.ra ? value : regs[id.ra];
     wire [31:0] rb=id.rb==0 ? 0 : writeback && w.rd==id.rb ? value : regs[id.rb];
-    always_ff @(posedge clk_i) if(writeback) regs[w.rd]<=value;
+    always_ff @(posedge clk_i) begin
+        if(writeback) regs[w.rd]<=value;
+        else if(dbg_gpr_write) regs[dbg_rd]<=dbg_data;
+    end
+    if(DEBUG_EN && SYS_EN) begin : debug
+        logic [2:0] reason;
+        logic step,issued,ebreakm;
+        logic [1:0] sel;
+        logic [3:0] enabled;
+        logic [31:0] match_pc[4];
+        logic hit;
+        always_comb begin
+            hit=0;
+            for(int i=0;i<4;i++) if(enabled[i] && match_pc[i]==ipc) hit=1;
+        end
+        wire bp=iv && !ifault && ebreakm && (insn==32'h00100073 || (C_EN && insn[15:0]==16'h9002));
+        wire trigger=iv && hit;
+        wire empty=!(xv || mv || wv);
+        wire gpr=dbg_req_i.regno[15:5]==11'h080;
+        wire writing=dbg_access && dbg_req_i.write;
+        assign debug_stop=halted_o || halt_req_i || issued || trigger || bp;
+        assign debug_entry=!halted_o && debug_stop && empty && !interrupt && !rst_i;
+        assign debug_cause=issued ? 4 : trigger ? 2 : bp ? 1 : 3;
+        assign suppress_irq=halted_o || step || halt_req_i;
+        assign resuming=halted_o && resume_req_i && !halt_req_i && !dbg_rsp_o.valid && !resume_ack_o;
+        assign dbg_req_ready_o=halted_o && !resume_req_i && !dbg_rsp_o.valid && !rst_i;
+        assign dbg_gpr_write=writing && gpr && dbg_rd!=0;
+        always_ff @(posedge clk_i) begin
+            if(rst_i) begin
+                halted_o<=0; resume_ack_o<=0; issued<=0; step<=0; ebreakm<=0;
+                dpc<=RESET_PC; reason<=0; sel<=0; enabled<=0; dbg_rsp_o<='0;
+                for(int i=0;i<4;i++) match_pc[i]<=0;
+            end else begin
+                if(!resume_req_i) resume_ack_o<=0;
+                if(issue && step) issued<=1;
+                if(debug_entry) begin
+                    halted_o<=1; dpc<=arch_pc; reason<=debug_cause; issued<=0;
+                end else if(resuming) begin halted_o<=0; resume_ack_o<=1; end
+                if(dbg_rsp_ready_i) dbg_rsp_o.valid<=0;
+                if(dbg_access) begin
+                    dbg_rsp_o.valid<=1; dbg_rsp_o.err<=0; dbg_rsp_o.rdata<=0;
+                    if(gpr) dbg_rsp_o.rdata<=dbg_rd==0 ? 0 : regs[dbg_rd];
+                    else case(dbg_req_i.regno)
+                        16'h7b0: begin
+                            dbg_rsp_o.rdata<=32'h40000403 | (32'(step)<<2) | (32'(reason)<<6) | (32'(ebreakm)<<15);
+                            if(writing) begin step<=dbg_data[2]; ebreakm<=dbg_data[15]; end
+                        end
+                        16'h7b1: begin
+                            dbg_rsp_o.rdata<=dpc;
+                            if(writing) dpc<={dbg_data[31:2],C_EN && dbg_data[1],1'b0};
+                        end
+                        16'h7a0: begin
+                            dbg_rsp_o.rdata<={30'b0,sel};
+                            if(writing && dbg_data<4) sel<=dbg_data[1:0];
+                        end
+                        16'h7a1: begin
+                            dbg_rsp_o.rdata<=enabled[sel] ? 32'h28001044 : 32'h28000000;
+                            if(writing) enabled[sel]<=dbg_data[6] && dbg_data[2] && dbg_data[15:12]==1;
+                        end
+                        16'h7a2: begin
+                            dbg_rsp_o.rdata<=match_pc[sel];
+                            if(writing) match_pc[sel]<=dbg_data;
+                        end
+                        16'h7a4: begin dbg_rsp_o.rdata<=4; dbg_rsp_o.err<=writing; end
+                        default: begin
+                            dbg_rsp_o.rdata<=csr_value;
+                            dbg_rsp_o.err<=writing ? !dbg_csr : !dbg_csr_read;
+                        end
+                    endcase
+                end
+            end
+        end
+    end else begin : no_debug
+        assign halted_o=0; assign resume_ack_o=0; assign dbg_req_ready_o=0; assign dbg_rsp_o='0;
+        assign dpc=0; assign debug_stop=0; assign debug_entry=0; assign debug_cause=0;
+        assign suppress_irq=0; assign resuming=0; assign dbg_gpr_write=0;
+    end
     wire hazard=xv && x.kind==LOAD && x.we &&
         ((id.use_a && id.ra==x.rd) || (id.use_b && id.rb==x.rd));
     // Hold only actual dependent readers for the additional cycle. The
     // WB->ID path bypasses a load directly into the EX input registers.
     wire wait_load=mv && m.load && m.we &&
         ((id.use_a && id.ra==m.rd) || (id.use_b && id.rb==m.rd));
-    assign issue=serial_ready && x_ready && !wait_load && iv && mspace && wspace && !hazard && !redirect && !rst_i;
+    assign issue=!debug_stop && serial_ready && x_ready && !wait_load && iv && mspace && wspace && !hazard && !redirect && !rst_i;
 
     // Nearest producer wins. If a load is delayed in WB the held EX
     // instruction cannot advance until the successful response arrives.
-    function automatic logic [31:0] bypass(input logic [4:0] src,input logic [31:0] old);
-        if(mv && m.we && m.rd==src && !m.load) return m.value;
-        if(writeback && !w.load && w.rd==src) return w.value;
+    // Explicit arguments keep the continuous calls sensitive to stage changes
+    // even when a split instruction leaves its source index and old data stable.
+    function automatic logic [31:0] bypass(
+        input logic [4:0] src,input logic [31:0] old,
+        input logic mem_valid,input result_t mem_result,
+        input logic wb_write,input result_t wb_result);
+        if(mem_valid && mem_result.we && mem_result.rd==src && !mem_result.load)
+            return mem_result.value;
+        if(wb_write && !wb_result.load && wb_result.rd==src)
+            return wb_result.value;
         return old;
     endfunction
-    wire [31:0] a=bypass(x.ra,xa);
-    wire [31:0] b=bypass(x.rb,xb);
+    wire [31:0] a=bypass(x.ra,xa,mv,m,writeback,w);
+    wire [31:0] b=bypass(x.rb,xb,mv,m,writeback,w);
     if(M_EN) begin : m_ext
         logic busy;
         muldiv unit(.clk(clk_i),.rst(rst_i),.kill(flush),
@@ -192,7 +284,10 @@ module core32 #(
     end
     always_comb begin
         trace_o='0;
-        if(TRACE_EN && interrupt && !rst_i) begin
+        if(TRACE_EN && debug_entry) begin
+            trace_o.valid=1; trace_o.kind=DEBUG_ENTRY; trace_o.pc=arch_pc;
+            trace_o.next_pc=arch_pc; trace_o.cause={29'b0,debug_cause};
+        end else if(TRACE_EN && interrupt && !rst_i) begin
             trace_o.valid=1;
             trace_o.kind=INTERRUPT;
             trace_o.pc=arch_pc;

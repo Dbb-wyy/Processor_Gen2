@@ -5,6 +5,8 @@ module machine #(
     parameter bit C_EN=1, M_EN=1
 )(
     input logic clk,rst,msip,mtip,meip,
+    input logic debug_halt,debug_resume,debug_write,
+    input logic [31:0] debug_pc,
     input logic retire,exception,interrupt,mret,csr,
     input logic [31:0] pc,npc,cause,tval,insn,operand,
     output logic [31:0] csr_value,mtvec,mepc,arch_pc,irq_cause,
@@ -25,7 +27,7 @@ module machine #(
     wire [4:0] src=insn[19:15];
     wire [31:0] arg=insn[14] ? {27'b0,src} : operand;
     wire read_enable=csr && (command!=1 || insn[11:7]!=0);
-    wire write_enable=csr && retire && (command==1 || src!=0);
+    wire write_enable=debug_write || (csr && retire && (command==1 || src!=0));
     wire [31:0] update=command==1 ? arg : command==2 ? csr_value | arg : csr_value & ~arg;
     always_comb begin
         csr_value=0;
@@ -58,21 +60,22 @@ module machine #(
         end else begin
             if(write_enable && addr==12'hb00) cycles[31:0]<=update;
             else if(write_enable && addr==12'hb80) cycles[63:32]<=update;
-            else if(!inhibit_cy) cycles<=cycles+1'b1;
+            else if(!debug_halt && !inhibit_cy) cycles<=cycles+1'b1;
             if(write_enable && addr==12'hb02) instret[31:0]<=update;
             else if(write_enable && addr==12'hb82) instret[63:32]<=update;
             else if(retire && !inhibit_ir) instret<=instret+1'b1;
 
-            if(exception || interrupt) begin
+            if(debug_resume) arch_pc<=debug_pc;
+            else if(exception || interrupt) begin
                 arch_pc<=mtvec;
                 mepc<=interrupt ? arch_pc : pc;
                 mcause<=interrupt ? irq_cause : cause;
                 mtval<=interrupt ? 0 : tval;
                 mpie<=mie_global;
                 mie_global<=0;
-            end else if(retire) begin
-                arch_pc<=npc;
-                if(mret) begin
+            end else if(retire || debug_write) begin
+                if(retire) arch_pc<=npc;
+                if(retire && mret) begin
                     mie_global<=mpie;
                     mpie<=1;
                 end else if(write_enable) case(addr)

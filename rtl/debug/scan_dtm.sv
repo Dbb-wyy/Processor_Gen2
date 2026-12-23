@@ -8,7 +8,7 @@ module scan_dtm(
     output wire valid,
     input wire [33:0] response,input wire done
 );
-    logic [40:0] sr=0, mailbox=0;
+    logic [40:0] sr=0, req_mailbox=0;
     logic [33:0] reply_hold=0;
     // The sender holds the entire word through acknowledgement. Synchronize
     // its bits twice, and the matching toggle three times before consumption.
@@ -23,7 +23,7 @@ module scan_dtm(
     assign valid=req_sync[2]!=ack_toggle;
     assign tdo=sr[0];
     always_ff @(posedge clk) begin
-        req_meta<=mailbox;
+        req_meta<=req_mailbox;
         req_word<=req_meta;
         req_sync <= {req_sync[1:0],req_toggle};
         if (valid && done) begin
@@ -51,7 +51,7 @@ module scan_dtm(
                 count<=0;
                 if(cs_sel) sr<={9'b0,dtmcs};
                 else begin
-                    sr<={mailbox[40:34],completion ? reply[33:2] : 32'b0,
+                    sr<={req_mailbox[40:34],completion ? reply[33:2] : 32'b0,
                          busy ? 2'd3 : status};
                     if(busy && sticky==0) sticky<=3;
                     if(!busy) pending<=0;
@@ -71,7 +71,7 @@ module scan_dtm(
                 end
                 if(dmi_sel && count==41 && !busy && status==0 &&
                    (sr[1:0]==1 || sr[1:0]==2)) begin
-                    mailbox<=sr;
+                    req_mailbox<=sr;
                     req_toggle<=!req_toggle;
                     pending<=1;
                     discard<=0;

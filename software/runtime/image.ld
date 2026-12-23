@@ -13,7 +13,7 @@ SECTIONS {
    _data_end = .;
  } > DATA AT> CODE :data
  _data_load = LOADADDR(.data);
- .bss (NOLOAD) : {
+ .bss (NOLOAD) : AT(LOADADDR(.data) + (ADDR(.bss) - ADDR(.data))) {
    _bss_start = .;
    *(.bss*) *(.sbss*) *(COMMON)
    _bss_end = .;

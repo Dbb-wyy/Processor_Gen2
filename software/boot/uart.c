@@ -54,6 +54,14 @@ static void load(void) {
     __builtin_unreachable();
 }
 int main(void) {
+#ifdef SD_BOOT
+    extern void try_sd(void);
+    try_sd();
+#endif
+#ifdef FLASH_BOOT
+    extern void try_flash(void);
+    try_flash();
+#endif
     uint32_t sync=0;
     REG(SOC_UART0_RXCTRL_ADDR)=2;
     for (;;) {

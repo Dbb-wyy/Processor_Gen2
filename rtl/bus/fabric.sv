@@ -2,7 +2,7 @@
 // until consumed. The new request may target a different device on that edge.
 module fabric #(
     parameter string ROM_FILE="", RAM_FILE="",
-    parameter bit BYPASS=0
+    parameter bit BYPASS=0, EARLY_GRANT=0
 )(
     input logic clk,rst,debug_mode,
     input core_types_pkg::fetch_req_t fetch,
@@ -45,7 +45,7 @@ module fabric #(
             was_io<=io;
         end
     end
-    ram_arbiter arb(.cpu(local_req),.cpu_ready(local_ready),.cpu_rsp(local_rsp),.cpu_take(local_take),
+    ram_arbiter #(.EARLY_GRANT(EARLY_GRANT)) arb(.cpu(local_req),.cpu_ready(local_ready),.cpu_rsp(local_rsp),.cpu_take(local_take),
                     .idle(mem_idle),.*);
     local_memory #(.ROM_FILE(ROM_FILE),.RAM_FILE(RAM_FILE)) mem(
         .data(tx),.data_ready(tx_ready),.resp(rx),.resp_ready(rx_ready),.*);
