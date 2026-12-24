@@ -63,6 +63,7 @@ TASKS = {
     "test-dma": lambda: soc.io_units(["dma"]),
     "test-sd": soc.sd, "test-flash": soc.flash, "test-fs": soc.fs, "test-rtos": soc.rtos,
     "test-legacy": lambda: soc.uart(legacy=True),
+    "images-m12": soc.acceptance_images,
     "images-boot": lambda: soc.images(loader=True), "images-soc": soc.images,
     "sim-boot": soc.loader, "sim-soc": soc.uart,
 }

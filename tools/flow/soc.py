@@ -33,6 +33,16 @@ def images(loader=False, legacy=False):
     return out
 
 
+def acceptance_images():
+    """Build the UART acceptance payloads without opening a device."""
+    images(loader=True)
+    out = BUILD / "m12"
+    firmware(out / "clock", "app", "software/examples/clock_probe.c", isa=ISA)
+    firmware(out / "irq", "app", "software/examples/irq_smoke.c", "-DUART_IRQ", isa=ISA)
+    firmware(out / "cpu", "app", "software/examples/cpu_selftest.c",
+             "software/examples/cpu_vectors.S", isa=ISA)
+
+
 def uart(legacy=False):
     bench(images(legacy=legacy), "uart_boot_tb", "verification/soc/uart_boot_tb.sv",
           lists=["soc"], obj="sim", args=["+bubble"] if legacy else [])

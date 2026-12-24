@@ -6,7 +6,7 @@
 
 我想通过这个项目探索 AI 能在多大程度上加快复杂 RTL 系统的设计、集成与验证，并在把整套系统做出来的过程中逐步学习处理器设计。
 
-**当前状态** · 完整 SoC 已通过 Vivado **100 MHz** 布线后时序检查。正点原子达芬奇 Lite 开发板已实测 **50 MHz** 基线版本，能通过 UART 加载并运行两份 C 程序。100 MHz 整机仍待上板验证。
+**当前状态** · 完整 SoC 已通过 Vivado **100 MHz** 布线后时序检查。达芬奇 Lite 上的 100 MHz 普通版已通过 CPU、异常、中断和 UART 引导实测。
 
 [快速开始](#快速开始) · [系统设计](#系统设计) · [验证结果](#验证结果) · [地址映射](docs/memory-map.md)
 
@@ -49,7 +49,7 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 | 验证范围 | 已通过的项目 |
 | --- | --- |
-| [开发板实测](docs/bringup/m09-loader.md) | 50 MHz 基线版本在同一位流下通过 UART 加载两份应用，拒收异常镜像，并验证了原生 JTAG 复下载 |
+| [开发板实测](docs/bringup/m12-cpu.md) | 50 MHz 按键复位与串口恢复，100 MHz CPU 自检、三类中断、UART 连续 1000 行比对和原生 JTAG 复下载 |
 | [SoC 仿真](docs/verification/m10-offline.md) | UART 与 SPI DMA 并发、SDHC 和 Flash 模型、FAT32、FreeRTOS 调度，以及通过仿真 TAP 进行 OpenOCD/GDB 联调 |
 | [整机验证](docs/verification/m11-simulation.md) | Verilator 和 XSim 交叉验证前递与外设并发。板级 XSim 覆盖 MMCM 重锁及 UART 回退。调试开关两种配置均通过布线后时序检查 |
 

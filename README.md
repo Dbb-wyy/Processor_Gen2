@@ -6,7 +6,7 @@ A five-stage RISC-V SoC written in SystemVerilog for the Xilinx Artix-7 XC7A35T.
 
 I built this project to explore how AI can accelerate the design, integration, and verification of complex RTL systems while I learn processor design along the way.
 
-**Current status** · The full SoC meets **100 MHz** timing after routing in Vivado. Hardware tests on the Da Vinci Lite board cover the **50 MHz** baseline, including UART loading and execution of two C applications. The full 100 MHz system still awaits hardware validation.
+**Current status** · The full SoC meets **100 MHz** post-route timing. On the Da Vinci Lite board, the 100 MHz build with debug disabled passed CPU, exception, interrupt and UART boot tests.
 
 [Run a simulation](#quick-start) · [Explore the RTL](#system-design) · [Check verification results](#verification) · [Memory map](docs/memory-map.md)
 
@@ -49,7 +49,7 @@ In simulation, the [FreeRTOS shell](software/rtos/shell.c) can write a file with
 
 | Scope | Verified result |
 | --- | --- |
-| [Physical board](docs/bringup/m09-loader.md) | 50 MHz baseline. Two applications loaded over UART without changing the bitstream, invalid images rejected, native JTAG reconfiguration tested |
+| [Physical board](docs/bringup/m12-cpu.md) | 50 MHz reset and UART recovery, 100 MHz CPU self-tests, three interrupt classes, 1,000 consecutive UART lines and native JTAG reconfiguration |
 | [SoC simulation](docs/verification/m10-offline.md) | Concurrent UART and SPI DMA, SDHC and Flash models, FAT32, FreeRTOS scheduling, and OpenOCD/GDB through a simulated TAP |
 | [Full-system verification](docs/verification/m11-simulation.md) | Verilator and XSim cross-checks for forwarding and peripheral traffic. Board-level XSim covers MMCM relock and UART fallback. Both debug configurations meet post-route timing |
 

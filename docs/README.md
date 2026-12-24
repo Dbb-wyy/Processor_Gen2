@@ -8,6 +8,6 @@
 | --- | --- |
 | [design](design/) | [规格评审](design/m02-review.md)、[架构冻结清单](design/m03-freeze.md)、[ISA](design/m03-isa.md)、[五级流水线](design/m03-pipeline.md)与[调试接口](design/m03-debug.md) |
 | [core](core/) | [存储与总线](core/m05-fabric.md)、[处理器核](core/m06-core.md)、[乘除法](core/m08-muldiv.md)、[压缩指令](core/m08-rvc.md)、[机器模式](core/m08-machine.md)与[中断](core/m08-irqs.md) |
-| [bringup](bringup/) | [BSCAN](bringup/m04-bscan.md)、[DTM](bringup/m04-dtm.md)、[裸机固件](bringup/m04-firmware.md)、[首次上板](bringup/m07-bringup.md)与[UART 引导](bringup/m09-loader.md) |
+| [bringup](bringup/) | [BSCAN](bringup/m04-bscan.md)、[DTM](bringup/m04-dtm.md)、[裸机固件](bringup/m04-firmware.md)、[首次上板](bringup/m07-bringup.md)、[UART 引导](bringup/m09-loader.md)与[100 MHz 实板验收](bringup/m12-cpu.md) |
 | [verification](verification/) | [SoC 联调与软件依赖](verification/m10-offline.md)、[双仿真器回归与 100 MHz 布线验收](verification/m11-simulation.md)、[工具链重构](verification/m11-5-toolchain.md) |
 | [guides](guides/) | 取指前端入门讲义，提供 [PDF 版](guides/fetch-guide.pdf)与 [HTML 源文件](guides/fetch-guide.html) |

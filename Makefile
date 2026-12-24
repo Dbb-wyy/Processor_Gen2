@@ -7,7 +7,7 @@ TASKS := test-tools test test-base test-offline test-soc test-cores test-core te
  test-muldiv test-rvc test-memory test-bus test-fabric test-debug test-irq-units \
  test-rx test-uart test-irq test-io test-io-soc test-dma test-sd test-flash \
  test-fs test-rtos test-legacy test-forward test-dual sim sim-boot sim-soc sim-dtm \
- sim-bscan images-boot images-soc fs-images check-jtag generate firmware upload \
+ sim-bscan images-m12 images-boot images-soc fs-images check-jtag generate firmware upload \
  ooc-memory ooc-fabric ooc-mul ooc-system synth impl bitstream build-soc build-boot \
  build-bscan build-dtm doctor clean program
 .PHONY: help list $(TASKS)
