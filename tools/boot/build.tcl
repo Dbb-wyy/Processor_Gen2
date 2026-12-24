@@ -10,7 +10,7 @@ proc sources {root file} {
     }
     close $f
 }
-sources $root tools/soc.f
+sources $root tools/filelists/soc.f
 read_verilog -sv $root/rtl/platform/davinci_loader.sv
 read_xdc $root/rtl/platform/davinci_lite.xdc
 read_xdc $root/rtl/platform/loader_rx.xdc

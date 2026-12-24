@@ -1,10 +1,17 @@
 # Run via Vivado batch. Default is inspection only.
 set target [lindex $argv 0]
-if {$target ni {{} inspect program dtm hello loader}} {error "unsupported bitstream"}
+if {$target ni {{} inspect program dtm hello loader board0 board1}} {error "unsupported bitstream"}
 set image [expr {$target eq "dtm" ? "m043/dtm.bit" : "m041/probe.bit"}]
 if {$target eq "hello"} {set image m07/hello.bit}
 if {$target eq "loader"} {set image m09/loader.bit}
+if {$target in {board0 board1}} {set image m11/$target/davinci_soc.bit}
 set bit [file normalize [file join [file dirname [info script]] ../../build $image]]
+if {$target in {board0 board1}} {
+    set root [file normalize [file join [file dirname [info script]] ../..]]
+    exec python3 $root/tools/check_jtag.py
+    exec python3 $root/tools/board/check_reports.py [file dirname $bit] [string index $target end]
+    if {![file exists $bit]} {error "missing board bitstream"}
+}
 if {$target eq "dtm"} {
     set root [file normalize [file join [file dirname [info script]] ../..]]
     set dir [file dirname $bit]
@@ -24,7 +31,7 @@ if {$target in {hello loader}} {
     set root [file normalize [file join [file dirname [info script]] ../..]]
     set dir [file dirname $bit]
     exec python3 $root/tools/check_jtag.py
-    set deps [concat [glob $root/rtl/*/*.sv] [list $root/rtl/platform/davinci_lite.xdc $root/tools/soc.f $root/tools/core.f $root/tools/fabric.f $root/rtl/core/core_ports.svh]]
+    set deps [concat [glob $root/rtl/*/*.sv] [list $root/rtl/platform/davinci_lite.xdc $root/tools/filelists/soc.f $root/tools/filelists/core.f $root/tools/filelists/fabric.f $root/rtl/core/core_ports.svh]]
     if {$target eq "loader"} {
         lappend deps $root/rtl/platform/loader_rx.xdc $root/tools/boot/build.tcl $dir/loader.mem $root/software/boot/uart.c
         set f [open $dir/sim.log r]
@@ -55,7 +62,7 @@ set devs [get_hw_devices]
 puts "JTAG devices: $devs TCK=[get_property PARAM.FREQUENCY [current_hw_target]]"
 if {[llength $devs] != 1 || ![string match xc7a35t_* [lindex $devs 0]]} {error "unexpected chain"}
 set dev [lindex $devs 0]
-if {$target in {program dtm hello loader}} {
+if {$target in {program dtm hello loader board0 board1}} {
     set_property PROGRAM.FILE $bit $dev
     program_hw_devices $dev
 }
@@ -65,4 +72,4 @@ puts "JTAG DONE=$done"
 close_hw_target
 disconnect_hw_server
 close_hw_manager
-if {$target in {program dtm hello loader} && $done ne "1"} {error "FPGA configuration DONE check failed"}
+if {$target in {program dtm hello loader board0 board1} && $done ne "1"} {error "FPGA configuration DONE check failed"}

@@ -10,7 +10,7 @@ proc sources {root file} {
     }
     close $f
 }
-sources $root tools/soc.f
+sources $root tools/filelists/soc.f
 read_xdc $root/rtl/platform/davinci_lite.xdc
 synth_design -top davinci_lite -part xc7a35tfgg484-2 -include_dirs $root/rtl/core
 create_clock -name scan -period 100 [get_pins observer_chain/TCK]

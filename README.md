@@ -12,15 +12,15 @@ I built this project to explore how AI can accelerate the design, integration, a
 
 ## Quick start
 
-Run the CPU regression from the repository root on Linux. It requires Python 3 with PyYAML, Verilator, Make, a C++ compiler, and a bare-metal RISC-V GCC toolchain with Binutils and RV32 support. No FPGA or Vivado installation is needed.
+Run the CPU regression from the repository root on Linux. It requires Python 3.9+ with PyYAML, Verilator, Make, a C++ compiler, and a bare-metal RISC-V GCC toolchain with Binutils and RV32 support. No FPGA or Vivado installation is needed.
 
 ```sh
 # Override CROSS_COMPILE if your toolchain uses a different prefix.
 export CROSS_COMPILE=riscv64-unknown-elf-
-sh tools/check_core.sh machine
+make test-core ISA=machine
 ```
 
-The script builds firmware, simulates the five-stage core, and compares its execution trace against a [Python reference model](verification/core/reference.py). A successful run ends with the following line.
+The script builds firmware, simulates the five-stage core, and compares its execution trace against a [Python reference model](verification/core/reference.py). Look for this line before the Make target summary.
 
 ```text
 PASS: 152 runs, 14644 trace events compared
@@ -43,15 +43,15 @@ The CPU executes from on-chip memory. Instruction fetches and data accesses use 
 
 The [boot ROM](software/boot/sd_boot.c) looks for `BOOT.BIN` on a FAT32 SD card and checks the image before transferring control to RAM. If boot fails, it falls back to the [UART loader](software/boot/uart.c). A separate build supports read-only Flash boot.
 
-In simulation, the [FreeRTOS shell](software/rtos/shell.c) can write a file with `put hello`, read it back with `get`, and request a software reset to launch `APP.BIN` with `boot`. The [filesystem test](tools/check_fs.sh) exercises this sequence with an SD card model.
+In simulation, the [FreeRTOS shell](software/rtos/shell.c) can write a file with `put hello`, read it back with `get`, and request a software reset to launch `APP.BIN` with `boot`. The [filesystem test](tools/flow/soc.py) exercises this sequence with an SD card model.
 
 ## Verification
 
 | Scope | Verified result |
 | --- | --- |
-| [Physical board](docs/m09-loader.md) | 50 MHz baseline. Two applications loaded over UART without changing the bitstream, invalid images rejected, native JTAG reconfiguration tested |
-| [SoC simulation](docs/m10-offline.md) | Concurrent UART and SPI DMA, SDHC and Flash models, FAT32, FreeRTOS scheduling, and OpenOCD/GDB through a simulated TAP |
-| [Full-system verification](docs/m11-simulation.md) | Verilator and XSim cross-checks for forwarding and peripheral traffic. Board-level XSim covers MMCM relock and UART fallback. Both debug configurations meet post-route timing |
+| [Physical board](docs/bringup/m09-loader.md) | 50 MHz baseline. Two applications loaded over UART without changing the bitstream, invalid images rejected, native JTAG reconfiguration tested |
+| [SoC simulation](docs/verification/m10-offline.md) | Concurrent UART and SPI DMA, SDHC and Flash models, FAT32, FreeRTOS scheduling, and OpenOCD/GDB through a simulated TAP |
+| [Full-system verification](docs/verification/m11-simulation.md) | Verilator and XSim cross-checks for forwarding and peripheral traffic. Board-level XSim covers MMCM relock and UART fallback. Both debug configurations meet post-route timing |
 
 ### FPGA utilization at 100 MHz
 
@@ -66,7 +66,7 @@ The debug build has only 34 ps of setup margin. Recheck timing after changing RT
 
 ## Reproduce the full build
 
-Use the batch scripts for the current design. The root Vivado project is the initial scaffold. Generated files go under `build/`.
+Use GNU Make from the repository root. Run `make help` for common commands or `make list` for individual targets. The root Vivado project is the initial scaffold. Generated files go under `build/`.
 
 For the full regression, install OpenOCD with `remote_bitbang`, `gdb-multiarch`, and `mkfs.fat`. Load the Vivado environment for XSim and FPGA implementation. The build also uses two external source trees that are not bundled here. Set these variables to match your installation.
 
@@ -74,16 +74,18 @@ For the full regression, install OpenOCD with `remote_bitbang`, `gdb-multiarch`,
 export FREERTOS_KERNEL=/path/to/FreeRTOS/Source  # Kernel V10.3.1
 export XILFFS_SRC=/path/to/xilffs_v5_5/src       # FatFs R0.15a
 
-sh tools/check_offline.sh  # SoC and firmware regression
-sh tools/check_tap.sh      # OpenOCD and GDB via a simulated TAP
-sh tools/check_dual.sh     # Selected tests on Verilator and XSim
-sh tools/board/sim.sh      # Board-level simulation with Xilinx primitives
-sh tools/board/impl.sh     # Synthesis, place and route, and report checks
+make doctor             # Check full regression prerequisites
+make test               # Run all bundled functional suites, including XSim and GDB
+make impl               # Implement both debug configurations and check reports
 ```
 
-These commands run without a board and do not program the FPGA or Flash. See the [dependency notes](docs/m10-offline.md) and [timing and CDC checks](docs/m11-simulation.md) for details. Most design notes are in Chinese.
+These commands run without a board and do not program the FPGA or Flash. See the [dependency notes](docs/verification/m10-offline.md) and [timing and CDC checks](docs/verification/m11-simulation.md) for details. Most design notes are in Chinese.
+
+For a focused run, try `make test-dma`, `make test-dual`, or `make test-soc`. Use `make bitstream DEBUG=0` to generate the non-debug bitstream locally. Find per-target JSON results in `build/reports/` and the [command guide and migration table](tools/README.md) under tools.
 
 ## Working with the source
+
+[Documentation index](docs/README.md) · [Build and verification tools](tools/README.md)
 
 - Start at [io_soc.sv](rtl/soc/io_soc.sv) to trace connections between the CPU, peripherals, memory, and debug module.
 - Browse [C examples](software/examples/), the [BSP](software/bsp/), and [testbenches](verification/).

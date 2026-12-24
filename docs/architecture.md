@@ -11,7 +11,7 @@
 
 ## M03 · 核心微架构
 
-采用 [RV32IMC_Zicsr_Zifencei、ILP32 与机器模式](m03-isa.md)。[M03.2 核心接口](m03-interfaces.md)已确认。[M03.3 五级时序](m03-pipeline.md)和 [M03.4 取指与分支策略](m03-frontend.md)已确认。[M03.5 译码与寄存器堆](m03-decode.md)已确认。M03.6–9 的执行、冒险、机器态和调试决策见 [M03.10 冻结清单](m03-freeze.md)。
+采用 [RV32IMC_Zicsr_Zifencei、ILP32 与机器模式](design/m03-isa.md)。[M03.2 核心接口](design/m03-interfaces.md)已确认。[M03.3 五级时序](design/m03-pipeline.md)和 [M03.4 取指与分支策略](design/m03-frontend.md)已确认。[M03.5 译码与寄存器堆](design/m03-decode.md)已确认。M03.6–9 的执行、冒险、机器态和调试决策见 [M03.10 冻结清单](design/m03-freeze.md)。
 
 ### 本机试编译记录
 
@@ -70,11 +70,11 @@ test_bubble_uart 在上述三种配置下均缺少 memcpy。第二代裸机运�
 
 ## M02.10 · 系统规格评审
 
-[评审记录与验收矩阵](m02-review.md)给出跨模块约束、待验证风险和 M03 输入。M03 已完成架构冻结，进度以工程路线为准。
+[评审记录与验收矩阵](design/m02-review.md)给出跨模块约束、待验证风险和 M03 输入。M03 已完成架构冻结，进度以工程路线为准。
 
 ## 唯一 JTAG 口的原生配置能力（硬性验收条件）
 
 - 所有版本必须保留 Vivado 经板载下载器识别 XC7A35T、重新下载普通位流的能力，包括 CPU 卡死、系统时钟未启动和 DEBUG_EN=0。不得依赖 CPU 软件或自研调试器才能恢复下载。
 - 仅使用 BSCANE2 的 USER2/USER3 接入自研逻辑，调试器不得发出 FPGA 配置、擦除或熔丝编程指令。禁止禁用 JTAG、写 eFUSE、改写下载器 EEPROM、启用限制重配置的安全选项。默认只做 SRAM 下载。未来 M09 的 Flash 写入另行评审并取得明确授权。
 - OpenOCD 和 Vivado 分时独占。每次更改 JTAG、调试复位、配置相关约束或位流选项，先审查脚本和配置，再做 Vivado 下载 → 调试访问 → 释放 → Vivado 重新识别和复下载，核对器件及 DONE=1。调试裁剪版用原生识别替代 USER 访问。复下载失败即停止后续编程，优先排查工具占用和连接，不尝试改安全设置或写 Flash。
-- M04.1–2 已验证单 USER2 路径，见[实板记录](m04-bscan.md)。M04.3 双链和后续整机须重新实测。参考 [AMD UG953 BSCANE2](https://docs.amd.com/r/2025.1-English/ug953-vivado-7series-libraries/BSCANE2)。
+- M04.1–2 已验证单 USER2 路径，见[实板记录](bringup/m04-bscan.md)。M04.3 双链和后续整机须重新实测。参考 [AMD UG953 BSCANE2](https://docs.amd.com/r/2025.1-English/ug953-vivado-7series-libraries/BSCANE2)。

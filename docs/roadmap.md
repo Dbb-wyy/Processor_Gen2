@@ -1,6 +1,6 @@
 # Processor_gen2 工程路线与验收
 
-[M04.1–2](m04-bscan.md) 和 [M04.3](m04-dtm.md) 通过实板传输验证，[M04.4](m04-firmware.md) 可生成裸机镜像。[M05 本地存储和总线](m05-fabric.md)功能仿真及 100 MHz 独立布线后时序通过，[M06 五级核](m06-core.md)已通过提交比对及联合独立时序验证。[M07 最小 SoC](m07-bringup.md) 已实测，M08 扩展和中断通过仿真，[M09 UART 引导](m09-loader.md)已在 50 MHz 实板运行。见[冻结基线](m03-freeze.md)。
+[M04.1–2](bringup/m04-bscan.md) 和 [M04.3](bringup/m04-dtm.md) 通过实板传输验证，[M04.4](bringup/m04-firmware.md) 可生成裸机镜像。[M05 本地存储和总线](core/m05-fabric.md)功能仿真及 100 MHz 独立布线后时序通过，[M06 五级核](core/m06-core.md)已通过提交比对及联合独立时序验证。[M07 最小 SoC](bringup/m07-bringup.md) 已实测，M08 扩展和中断通过仿真，[M09 UART 引导](bringup/m09-loader.md)已在 50 MHz 实板运行。见[冻结基线](design/m03-freeze.md)。
 
 | 里程碑 | 工作范围 | 通过条件 |
 |---|---|---|
@@ -11,10 +11,11 @@
 | 05 独立验证通过 | 存储和互连 | 独立验证双口并行、字节写、同址冲突策略、非法地址、慢外设等待及写一次语义，复核 BRAM 推断 |
 | 06 基线通过 | RV32I 五级核 | 预装镜像取指，定向测试覆盖前递、停顿、分支冲刷、访存，比较指令提交结果与参考模型 |
 | 07 50 MHz 实板通过 | SoC 最小可运行版本 | 接入 UART 和板级时钟复位，GCC 裸机启动、全局变量、栈、串口输出通过仿真并在 50 MHz 上板复现 |
-| 08 [中断与 C 仿真通过](m08-irqs.md) | 扩展与中断 | 通过所选扩展、精确异常、机器定时器、外部中断及异常返回测试，验证错误路径无写入副作用 |
+| 08 [中断与 C 仿真通过](core/m08-irqs.md) | 扩展与中断 | 通过所选扩展、精确异常、机器定时器、外部中断及异常返回测试，验证错误路径无写入副作用 |
 | 09 UART 引导实板通过 | 独立引导与软件工具 | 串口下载两份不同镜像，无需重新生成位流。损坏镜像拒绝执行，复位可重新下载 |
-| 10 [离线联调](m10-offline.md) | FreeRTOS | 板上可观察抢占、延时唤醒、队列通信、中断与任务协作，记录压力测试时长和栈余量 |
-| 11 [整机离线通过](m11-simulation.md) | 收敛与发布 | 全量回归通过，检查约束覆盖和布线后建立、保持时序，100 MHz 上板复测，交付源码、脚本、报告和操作说明。125 MHz 单列为挑战 |
+| 10 [离线联调](verification/m10-offline.md) | FreeRTOS | 板上可观察抢占、延时唤醒、队列通信、中断与任务协作，记录压力测试时长和栈余量 |
+| 11 [整机离线通过](verification/m11-simulation.md) | 收敛与发布 | 全量回归通过，检查约束覆盖和布线后建立、保持时序，100 MHz 上板复测，交付源码、脚本、报告和操作说明。125 MHz 单列为挑战 |
+| 11.5 [工具链重构](verification/m11-5-toolchain.md) | 统一构建入口 | Make 调度、测试组合与结果报告、迁移核对、双配置位流生成 |
 
 M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收与 SPI0 读写并发、SD 扇区回读比对、Flash 与 SD 启动、文件写入后重新挂载校验、拔卡恢复和 Shell 切换应用。
 
@@ -22,9 +23,9 @@ M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收�
 
 ## 2026-12-23 整机离线验收
 
-扩展顶层 io_soc 已接入 GPIO、SysCtrl、两组定时器、PWM、WDT、SPI、I²C、DMA、Flash 只读控制器和可选调试模块。已验证从 SD 启动 FreeRTOS Shell、读写文件、软件复位切换应用、Flash 模型引导和 GDB 仿真调试。[复现步骤、验收范围和时序记录](m10-offline.md)。
+扩展顶层 io_soc 已接入 GPIO、SysCtrl、两组定时器、PWM、WDT、SPI、I²C、DMA、Flash 只读控制器和可选调试模块。已验证从 SD 启动 FreeRTOS Shell、读写文件、软件复位切换应用、Flash 模型引导和 GDB 仿真调试。[复现步骤、验收范围和时序记录](verification/m10-offline.md)。
 
-[M11](m11-simulation.md) 已完成双仿真器专项回归、MMCM 板级启动仿真、两版 100 MHz 布线、时序及 CDC 复核。后续处理实板、真实介质和调试联调。M09 的 UART 中断应用已经准备好，等待板测。没有修改开发板、配置 Flash 或原生 JTAG 设置。
+[M11](verification/m11-simulation.md) 已完成双仿真器专项回归、MMCM 板级启动仿真、两版 100 MHz 布线、时序及 CDC 复核。后续处理实板、真实介质和调试联调。M09 的 UART 中断应用已经准备好，等待板测。没有修改开发板、配置 Flash 或原生 JTAG 设置。
 
 ## 2026-12-20 暂停点（历史）
 
@@ -33,7 +34,7 @@ M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收�
 | 五级 CPU | RV32IMC_Zicsr_Zifencei、前递与停顿、精确异常、MRET、独立参考模型。完整机器模式核与互连 100 MHz 独立时序通过 | 补充整机压力和性能测试、静态分支优化对照 |
 | 片上存储和互连 | 16 KiB ROM、4 KiB 启动 RAM、128 KiB 主 RAM，AXI4-Lite 到 APB4，DMA 和调试端口仲裁仿真 | 连接实际八通道 DMA，验证并发、循环传输和错误恢复 |
 | 中断 | MSIP、MTIMER、32 源 PLIC，50/100 MHz 两种 C 程序仿真，三次 MRET 及 UART 输出 | 首先用 M09 串口上传新程序，让 UART RX 触发 PLIC ID 1，实测三类中断。现有 irq_smoke.c 依赖仿真源 ID 32，不能直接用于实板 |
-| 串口引导 | [M09 记录与恢复命令](m09-loader.md)，实测两份 GCC 裸机程序、错误恢复与原生 JTAG 复下载 | 补实板按键复位重载。断电后先恢复 M09 SRAM 位流 |
+| 串口引导 | [M09 记录与恢复命令](bringup/m09-loader.md)，实测两份 GCC 裸机程序、错误恢复与原生 JTAG 复下载 | 补实板按键复位重载。断电后先恢复 M09 SRAM 位流 |
 | 其他外设和启动 | 地址窗口、IRQ 号已定义 | GPIO、SysCtrl、通用定时器与 PWM、SPI、I²C、看门狗、QSPI、SD 卡、FAT32 和断电启动。配置 Flash 写入须另行授权 |
 | 调试与软件 | 独立 BSCAN、DTM 传输已实测，GCC 和裸机运行库可用 | CPU 调试模块、停核、单步、断点、寄存器和内存访问、OpenOCD/GDB 联调、FreeRTOS、Shell 与文件服务 |
 | 交付 | 50 MHz 上板，100 MHz 为内部独立实现 | MMCM、完整系统 100 MHz 板级时序与上板、调试裁剪对比、长时间测试、整合工程与发布 |

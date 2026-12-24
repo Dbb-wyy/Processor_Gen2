@@ -1,0 +1,131 @@
+"""Build the images consumed by each testbench, then run its full case matrix."""
+import os
+import tempfile
+from pathlib import Path
+from .common import BUILD, CLOCKS, ISA, bench, firmware, py, run, verilate
+from ..boot.upload import packet
+
+APB = ("rtl/generated/soc_map_pkg.sv", "rtl/bus/lite_pkg.sv")
+CARD = ("verification/soc/sdhc_model.sv", "verification/soc/sd_tb.sv")
+
+
+def copy_image(src, dst):
+    contents = src.read_bytes()
+    if not dst.exists() or contents != dst.read_bytes():
+        dst.write_bytes(contents)
+
+
+def images(loader=False, legacy=False):
+    out = BUILD / ("legacy" if legacy else "m09" if loader else "m07")
+    if loader:
+        rom = firmware(out, "boot", "software/boot/uart.c", isa=ISA)
+        copy_image(rom / "image.mem", out / "loader.mem")
+        for name in ("return_rom", "hello"):
+            app = firmware(out / name, "app", f"software/examples/{name}.c", isa=ISA)
+            copy_image(app / "image.bin", out / (name + ".bin"))
+    else:
+        src = "software/examples/hello.c"
+        if legacy:
+            src = os.getenv("SOURCE", "../My_frist_CPU_RV32I_20260828/Test/test_C/code/test_bubble_uart.c")
+        for kind, args in (("jump", []), ("app", [src])):
+            fw = firmware(out, kind, *args)
+            copy_image(fw / "image.mem", out / (kind + ".mem"))
+    return out
+
+
+def uart(legacy=False):
+    bench(images(legacy=legacy), "uart_boot_tb", "verification/soc/uart_boot_tb.sv",
+          lists=["soc"], obj="sim", args=["+bubble"] if legacy else [])
+
+
+def loader():
+    out = images(loader=True)
+    py("tools/boot/frames.py")
+    exe = verilate(out, "loader_tb", "rtl/platform/davinci_loader.sv",
+                   "verification/boot/loader_tb.sv", lists=["soc"])
+    log = out / "sim.log"
+    run(exe, cwd=out, log=log)
+    print(log.read_text())
+    if not any(line.startswith("PASS: G2U1") for line in log.read_text().splitlines()):
+        raise ValueError("missing loader PASS")
+
+
+def clock_tests(out, top, files="io_soc", flags=()):
+    for hz in CLOCKS:
+        bench(out, top, f"verification/soc/{top}.sv", lists=[files],
+              obj=f"obj{hz}", flags=[f"-GHZ={hz}", *flags])
+
+
+def irq():
+    for mode, name in enumerate(("m08irq", "uart_irq")):
+        out = BUILD / name
+        firmware(out, "jump")
+        firmware(out, "app", "software/examples/irq_smoke.c",
+                 *(["-DUART_IRQ"] if mode else []), isa=ISA)
+        clock_tests(out, "irq_boot_tb", "soc", [f"-GUART_IRQ=1'b{mode}"])
+
+
+def io_units(names=("basic", "serial", "dma")):
+    py("tools/gen_soc.py", "--check")
+    for name in names:
+        bench(BUILD / "io", name + "_tb", f"verification/peripherals/{name}_tb.sv",
+              lists=["fabric", "io"], obj=name)
+
+
+def io_soc(out=None):
+    out = out or Path(os.getenv("IO_OUT", BUILD / "io_soc")).resolve()
+    firmware(out, "jump")
+    firmware(out, "app", "software/examples/io_smoke.c", isa=ISA)
+    clock_tests(out, "io_soc_tb")
+    bench(out, "io_soc_tb", "verification/soc/io_soc_tb.sv", lists=["io_soc"],
+          flags=["-GDEBUG_EN=1'b1"], obj="debug")
+
+
+def sd():
+    out = BUILD / "sd"
+    firmware(out, "jump")
+    exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"])
+    for mode in ("poll", "dma"):
+        firmware(out, "app", "verification/software/sd_smoke.c", "software/bsp/sd.c",
+                 *(["-DSD_DMA"] if mode == "dma" else []), isa=ISA)
+        run(exe, "+" + mode, cwd=out)
+
+
+def flash():
+    out = BUILD / "flash"
+    app = firmware(out, "app", "software/examples/hello.c", isa=ISA)
+    (out / "flash.bin").write_bytes(packet((app / "image.bin").read_bytes()))
+    exe = verilate(out, "flash_tb", "verification/soc/flash_tb.sv", lists=["io_soc"])
+    for mode in ("single", "quad"):
+        firmware(out, "boot", "software/boot/uart.c", "software/boot/flash_boot.c",
+                 "-DFLASH_BOOT", "-DFLASH_SLOT=0x400000u",
+                 *(["-DFLASH_QUAD"] if mode == "quad" else []), isa=ISA)
+        run(exe, "+" + mode, cwd=out)
+        run(exe, "+" + mode, "+bad", cwd=out)
+
+
+def fs():
+    out = BUILD / "fs"
+    run("sh", "tools/software/fs_build.sh", env={"FS_OUT": str(out), "FS_HZ": "50000000"})
+    firmware(out, "jump")
+    # Create a new image even after an interrupted test.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        card = Path(tmp) / "card.img"
+        run("mkfs.fat", "-F", "32", "-s", "1", "-C", card, "65536")
+        card.replace(out / "card.img")
+    bench(out, "sd_tb", *CARD, lists=["io_soc"], args=["+fs"])
+    firmware(out / "hello", "app", "software/examples/hello.c", isa=ISA)
+    exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"], flags=["-GBOOT=1'b1"], obj="boot_obj")
+    for kind in ("good", "bad", "shell"):
+        py("tools/boot/fs_fixture.py", kind)
+        run(exe, "+fs", "+" + kind, cwd=out)
+
+
+def rtos():
+    out = BUILD / "rtos"
+    kernel = Path(os.environ["FREERTOS_KERNEL"])
+    firmware(out, "jump")
+    firmware(out, "app", "software/rtos/port.c", "software/rtos/context.S",
+             "software/rtos/demo.c", kernel / "tasks.c", kernel / "queue.c", kernel / "list.c",
+             "-I", "software/rtos/include", "-I", kernel / "include", isa=ISA)
+    clock_tests(out, "rtos_tb")

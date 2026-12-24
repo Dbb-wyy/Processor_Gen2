@@ -1,5 +1,5 @@
 set root [file normalize [file join [file dirname [info script]] ../..]]
-set f [open $root/tools/fabric.f r]
+set f [open $root/tools/filelists/fabric.f r]
 while {[gets $f src] >= 0} {read_verilog -sv $root/$src}
 close $f
 read_verilog -sv $root/verification/bus/timing_shell.sv
