@@ -19,23 +19,48 @@ BaseType_t appExternalIRQ(void) {
     REG(SOC_PLIC_CLAIM_COMPLETE_ADDR)=id;
     return wake;
 }
+#ifdef BOARD_RTOS
+static void send(unsigned byte) {
+    while (!(REG(SOC_UART0_STATUS_ADDR)&1)) {}
+    REG(SOC_UART0_TXDATA_ADDR)=byte;
+}
+#endif
 static void receiver(void *arg) {
     (void)arg;
     REG(SOC_PLIC_PRIO1_ADDR)=3;
     REG(SOC_PLIC_ENABLE0_ADDR)=1u<<SOC_UART0_IRQ;
     REG(SOC_UART0_RXCTRL_ADDR)=3;
-    for(unsigned k=0;k<16;k++) {
+#ifdef BOARD_RTOS
+    const unsigned count=128;
+#else
+    const unsigned count=16;
+#endif
+    for(unsigned k=0;k<count;k++) {
         uint32_t before=loops;
         TickType_t tick=xTaskGetTickCount();
         vTaskDelay(2);
         configASSERT(loops!=before && xTaskGetTickCount()-tick==2);
         REG(SOC_GPIO_OUT_ADDR)=k+1;
         uint8_t b;
+#ifdef BOARD_RTOS
+        send('R');
+        configASSERT(xQueueReceive(queue,&b,1000)==pdPASS && b==(65+k)%256);
+        send(b);
+#else
         configASSERT(xQueueReceive(queue,&b,10)==pdPASS && b==65+k);
         REG(SOC_UART0_TXDATA_ADDR)=b;
+#endif
     }
     REG(SOC_GPIO_OUT_ADDR)=0x10000000 | uxTaskGetStackHighWaterMark(NULL);
     REG(SOC_GPIO_OUT_ADDR)=0x20000000 | uxTaskGetStackHighWaterMark(low);
+#ifdef BOARD_RTOS
+    unsigned high=uxTaskGetStackHighWaterMark(NULL), spare=uxTaskGetStackHighWaterMark(low);
+    configASSERT(high && high<512 && spare && spare<512);
+    const char *msg="RTOS PASS\r\n";
+    while (*msg) send(*msg++);
+    send(high>>8); send(high&255);
+    send(spare>>8); send(spare&255);
+#endif
     while (!(REG(SOC_UART0_STATUS_ADDR)&2)) {}
     REG(SOC_GPIO_OUT_ADDR)=0x30000000;
     vTaskSuspend(NULL);

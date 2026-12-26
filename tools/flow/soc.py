@@ -40,6 +40,11 @@ def acceptance_images():
     firmware(out / "clock", "app", "software/examples/clock_probe.c", isa=ISA)
     firmware(BUILD / "m125", "app", "software/examples/serial_storage_board.c",
              "software/bsp/sd.c", "-DCLK_HZ=100000000", isa=ISA)
+    firmware(BUILD / "m125/eeprom", "app", "software/examples/serial_storage_board.c",
+             "software/bsp/sd.c", "-DCLK_HZ=100000000", "-DEEPROM_WRITE", isa=ISA)
+    firmware(BUILD / "m126", "app", "software/examples/dma_board.c",
+             "software/bsp/sd.c", "-DCLK_HZ=100000000", "-DSD_DMA", isa=ISA)
+    firmware(BUILD / "m126-extra", "app", "software/examples/dma_extra_board.c", isa=ISA)
     firmware(out / "io", "app", "software/examples/io_board.c", isa=ISA)
     firmware(out / "irq", "app", "software/examples/irq_smoke.c", "-DUART_IRQ", isa=ISA)
     firmware(out / "cpu", "app", "software/examples/cpu_selftest.c",
@@ -117,6 +122,15 @@ def flash():
         run(exe, "+" + mode, "+bad", cwd=out)
 
 
+def shell_images():
+    out = BUILD / "sd-shell"
+    run("sh", "tools/software/fs_build.sh", env={"FS_OUT": str(out), "FS_HZ": "100000000", "FS_FLASH_SLOT": ""})
+    app = firmware(out / "app", "app", "software/examples/hello.c", "-DSHELL_RETURN", isa=ISA)
+    for name, image in (("BOOT.BIN", out / "shell" / ISA / "app"), ("APP.BIN", app)):
+        (out / name).write_bytes(packet((image / "image.bin").read_bytes()))
+        print(out / name)
+
+
 def fs():
     out = BUILD / "fs"
     run("sh", "tools/software/fs_build.sh", env={"FS_OUT": str(out), "FS_HZ": "50000000"})
@@ -127,7 +141,7 @@ def fs():
         run("mkfs.fat", "-F", "32", "-s", "1", "-C", card, "65536")
         card.replace(out / "card.img")
     bench(out, "sd_tb", *CARD, lists=["io_soc"], args=["+fs"])
-    firmware(out / "hello", "app", "software/examples/hello.c", isa=ISA)
+    firmware(out / "hello", "app", "software/examples/hello.c", "-DSHELL_RETURN", isa=ISA)
     exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"], flags=["-GBOOT=1'b1"], obj="boot_obj")
     for kind in ("good", "bad", "shell"):
         py("tools/boot/fs_fixture.py", kind)

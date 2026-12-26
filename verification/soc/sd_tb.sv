@@ -49,13 +49,15 @@ module sd_tb #(parameter int HZ=50000000, parameter bit BOOT=0);
         if(BOOT) begin
             if($test$plusargs("shell")) begin
                 exchange("", "rv> ");
-                exchange("unknown\n","ERR\r\nrv> ");
-                exchange("put hello\n","OK\r\nrv> ");
-                exchange("get\n","hello\r\nrv> ");
-                exchange("boot\n","OK\r\n");
+                exchange("unknown\r\n","unknown\r\nERR\r\nrv> ");
+                exchange("put hello\r","put hello\r\nOK\r\nrv> ");
+                exchange("gex\010t\n","gex\010 \010t\r\nhello\r\nrv> ");
+                exchange("boot\n","boot\r\nOK\r\n");
                 exchange("",msg);
+                exchange("\003","^C\r\nrv> ");
+                exchange("get\r\n","get\r\nhello\r\nrv> ");
                 assert(card.writes>0 && rx>0 && tx>0 && dut.sys.cause==2 && !dut.sys.bootsel);
-                $display("PASS SD -> FreeRTOS Shell -> put/get via file task -> software reset -> APP.BIN");
+                $display("PASS SD Shell echo and editing, put/get, APP.BIN and Ctrl+C return");
             end else if($test$plusargs("bad")) begin
                 wait(card.reads>=3);
                 repeat(250000) @(negedge clk);

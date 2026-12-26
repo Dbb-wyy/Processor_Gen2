@@ -22,7 +22,8 @@ Run GNU Make from the repository root. The default goal prints help. All regress
 | `make sim` | 板级 XSim，覆盖 MMCM、复位、UART 回退。可用 DEBUG 选择单版 |
 | `make test` | 全部 36 项自带功能回归，含 test-offline、乘除法、五种核、TAP、双仿真器、板级及两项扫描链仿真 |
 | `make test-legacy SOURCE=/path/to/app.c` | 可选的上代冒泡排序串口示例，外部输入不随仓库分发 |
-| `make images-m12` | 离线构建 7 份实板应用。串口操作见 [M12 验收步骤](../docs/bringup/m12-cpu.md) |
+| `make images-shell` | 构建 100 MHz 板用 G2U1 镜像，输出 build/sd-shell/BOOT.BIN 和 APP.BIN |
+| `make images-m12` | 离线构建 10 份实板应用。串口操作见 [M12 验收步骤](../docs/bringup/m12-cpu.md) |
 | `make firmware APP=hello` | 构建 software/examples/hello.c，输出 build/firmware/&lt;ISA&gt;/app/image.bin 等文件。默认 rv32imc_zicsr_zifencei |
 | `make test-map` / `make generate` | 分别检查或重新生成地址表、C 头文件和 SV 包 |
 | `make clean` | 清理 build 下的模拟器编译缓存，保留位流、固件、报告和 Vivado 检查点 |

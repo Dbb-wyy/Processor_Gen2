@@ -26,7 +26,15 @@ echo 'char *strchr(const char *,int);' >"$inc/string.h"
 cat software/rtos/include/string.h >>"$inc/string.h"
 python3 tools/software/firmware.py app verification/software/fs_smoke.c software/fs/disk.c software/bsp/sd.c "$ff/ff.c" \
     -I "$inc" -I "$ff/include" -DCLK_HZ=${FS_HZ:-50000000} -DSD_DMA --isa rv32imc_zicsr_zifencei --output "$out"
-python3 tools/software/firmware.py boot software/boot/uart.c software/boot/sd_boot.c software/fs/disk.c software/bsp/sd.c "$ff/ff.c" \
+set -- software/boot/uart.c software/boot/sd_boot.c
+if [ -n "${FS_FLASH_SLOT:-}" ]; then
+    set -- "$@" software/boot/flash_boot.c
+fi
+set -- "$@" software/fs/disk.c software/bsp/sd.c "$ff/ff.c"
+if [ -n "${FS_FLASH_SLOT:-}" ]; then
+    set -- "$@" "-DFLASH_SLOT=$FS_FLASH_SLOT" -DFLASH_BOOT
+fi
+python3 tools/software/firmware.py boot "$@" \
     -I "$inc" -I "$ff/include" -DCLK_HZ=${FS_HZ:-50000000} -DSD_BOOT -DFILE_SYSTEM_READ_ONLY --isa rv32imc_zicsr_zifencei --output "$out"
 kernel=${FREERTOS_KERNEL:-"$HOME/Workspace/STM32/RM_Class/temp_freertos/Middlewares/Third_Party/FreeRTOS/Source"}
 python3 tools/software/firmware.py app software/rtos/port.c software/rtos/context.S software/rtos/shell.c \

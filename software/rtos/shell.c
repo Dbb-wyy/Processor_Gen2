@@ -9,11 +9,12 @@ static FATFS fs;
 static FIL file;
 static volatile uint32_t dropped;
 typedef struct { char text[48]; } line_t;
+static void put(uint8_t byte) {
+    while(!(REG(SOC_UART0_STATUS_ADDR)&1)) {}
+    REG(SOC_UART0_TXDATA_ADDR)=byte;
+}
 static void print(const char *p) {
-    while(*p) {
-        while(!(REG(SOC_UART0_STATUS_ADDR)&1)) {}
-        REG(SOC_UART0_TXDATA_ADDR)=(uint8_t)*p++;
-    }
+    while(*p) put((uint8_t)*p++);
 }
 static int eq(const char *a,const char *b) {
     while(*a && *a==*b) { ++a; ++b; }
@@ -67,6 +68,7 @@ static void shell(void *arg) {
     REG(SOC_PLIC_PRIO1_ADDR)=3;
     REG(SOC_PLIC_ENABLE0_ADDR)=1u<<SOC_UART0_IRQ;
     REG(SOC_UART0_RXCTRL_ADDR)=3;
+    int skip_lf=0;
     for(;;) {
         line_t line={{0}},result={"ERR"};
         unsigned len=0;
@@ -75,10 +77,24 @@ static void shell(void *arg) {
         for(;;) {
             uint8_t c;
             xQueueReceive(input,&c,portMAX_DELAY);
-            if(c=='\r') continue;
-            if(c=='\n') break;
-            if(c<32 || c>126 || len==sizeof line.text-1) bad=1;
-            else line.text[len++]=c;
+            int paired_lf=skip_lf && c=='\n';
+            skip_lf=0;
+            if(paired_lf) continue;
+            if(c=='\r' || c=='\n') {
+                skip_lf=c=='\r';
+                print("\r\n");
+                break;
+            }
+            if(c==8 || c==127) {
+                if(len) {
+                    line.text[--len]=0;
+                    print("\b \b");
+                }
+            } else if(c<32 || c>126 || len==sizeof line.text-1) bad=1;
+            else {
+                line.text[len++]=c;
+                put(c);
+            }
         }
         taskENTER_CRITICAL();
         if(dropped) { bad=1; dropped=0; }
