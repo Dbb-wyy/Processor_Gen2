@@ -12,7 +12,9 @@ data = image("hello")
 files = [(b"BOOT    BIN", data)]
 if kind == "bad":
     data[-1] ^= 1
-elif kind == "shell":
+elif kind in ("shell", "shell_input"):
+    if kind == "shell_input":
+        data = image("interactive")
     files = [(b"BOOT    BIN", image("shell")), (b"APP     BIN", data)]
 with (out/"card.img").open("r+b") as f:
     header = f.read(512)

@@ -36,10 +36,11 @@ def firmware(out, kind, *args, isa="rv32i"):
     return Path(out) / isa / kind
 
 
-def boot_rom(out):
+def boot_rom(out, *, flash=False):
     work = out / "fw"
     run("sh", "tools/software/fs_build.sh",
-        env={"FS_HZ": "100000000", "FS_OUT": str(work)})
+        env={"FS_HZ": "100000000", "FS_OUT": str(work),
+             "FS_FLASH_SLOT": "0x400000u" if flash else ""})
     (out / "boot.mem").write_bytes((work / ISA / "boot/image.mem").read_bytes())
 
 

@@ -1,31 +1,29 @@
 """Named build tasks. Invoke from the repository root with make."""
 import json
 import os
-import re
 import subprocess
 import sys
 import time
 
-from .common import BUILD, ROOT, ISA, bench, firmware, py, run
-from . import cpu, environment, fpga, soc, xsim
+from .common import BUILD, ROOT, bench, py, run
+from . import cpu, environment, fpga, soc, xsim, terminal, workbench
 
 
 def shell(name):
     return lambda: run("sh", f"tools/{name}.sh")
 
 
-def application(upload=False):
-    app = os.getenv("APP", "hello")
-    if not re.fullmatch(r"[a-zA-Z0-9_]+", app):
-        raise ValueError("APP must name a file in software/examples without .c")
-    isa = os.getenv("ISA", ISA)
-    out = firmware(BUILD / "firmware", "app", f"software/examples/{app}.c", isa=isa)
-    if upload:
-        port = os.getenv("PORT")
-        py("tools/boot/upload.py", out / "image.bin", *(["--port", port] if port else []))
-
-
+# Public host actions never belong to an offline regression suite.
+HOST = {
+    "apps": workbench.apps, "select": workbench.select, "status": workbench.status,
+    "build": workbench.build, "run": workbench.launch, "monitor": terminal.monitor,
+    "dev": lambda: workbench.launch(monitor=True),
+    "debug": lambda: workbench.launch(debug=True),
+    "upload": workbench.upload, "flash-sd": workbench.flash_sd,
+    "flash-shell": workbench.flash_shell,
+}
 TASKS = {
+    **HOST,
     "test-tools": lambda: run(sys.executable, "-m", "unittest", "discover", "-s", "verification/toolchain"),
     "doctor": environment.doctor, "clean": environment.clean, "program": fpga.program,
     "sim": xsim.board, "sim-bscan": lambda: xsim.scan("bscan"), "sim-dtm": lambda: xsim.scan("dtm"),
@@ -40,8 +38,6 @@ TASKS = {
     "test-firmware": shell("software/check_firmware"),
     "test-tap": shell("debug/check_tap"),
     "fs-images": shell("software/fs_build"),
-    "firmware": application,
-    "upload": lambda: application(True),
     "test-bram": lambda: bench(BUILD / "bram", "bram_boundary_tb",
                                "verification/timing/bram_boundary_tb.sv"),
     "test-mul": lambda: bench(BUILD / "mul", "mul_probe", "verification/ex/mul_probe.sv",
@@ -63,7 +59,7 @@ TASKS = {
     "test-dma": lambda: soc.io_units(["dma"]),
     "test-sd": soc.sd, "test-flash": soc.flash, "test-fs": soc.fs, "test-rtos": soc.rtos,
     "test-legacy": lambda: soc.uart(legacy=True),
-    "images-shell": soc.shell_images,
+    "build-shell": soc.shell_images,
     "images-m12": soc.acceptance_images,
     "images-boot": lambda: soc.images(loader=True), "images-soc": soc.images,
     "sim-boot": soc.loader, "sim-soc": soc.uart,
@@ -75,7 +71,7 @@ for mode in cpu.CORES:
 for kind in ("memory", "fabric", "system", "mul"):
     TASKS["ooc-" + kind] = lambda kind=kind: fpga.ooc(kind)
 for stage in ("synth", "impl", "bitstream"):
-    TASKS[stage] = lambda stage=stage: fpga.board(stage)
+    TASKS["bit" if stage == "bitstream" else stage] = lambda stage=stage: fpga.board(stage)
 
 
 def expand(task, suites, stack=()):
@@ -92,7 +88,8 @@ def expand(task, suites, stack=()):
 
 def execute(task, suites):
     plan = list(expand(task, suites))
-    if task in suites and (not plan or {"program", "upload", "clean", "generate"}.intersection(plan)):
+    excluded = HOST.keys() | {"program", "clean", "generate"}
+    if task in suites and (not plan or excluded.intersection(plan)):
         raise ValueError("empty suite or unexpected side effect in suite")
     if task == "test" and (os.getenv("COMPILE_ONLY") == "1" or os.getenv("DEBUG", "both") != "both"):
         raise ValueError("make test requires both configurations and simulation enabled")
@@ -126,7 +123,12 @@ def main():
         os.environ[key] = os.path.expanduser(os.getenv(key) or value)
     if len(sys.argv) != 2:
         sys.exit("Use make help or make list")
-    execute(sys.argv[1], config["suites"])
+    task = sys.argv[1]
+    if task in HOST:
+        workbench.preferences()
+    if task in ("synth", "impl", "bit", "program"):
+        os.environ.setdefault("DEBUG", "1")
+    execute(task, config["suites"])
 
 
 if __name__ == "__main__":

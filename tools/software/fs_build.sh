@@ -24,6 +24,10 @@ echo '#define XIL_BUILD_VERSION(major,minor) (((major)<<16)|(minor))' >"$inc/xil
 echo '#define Xil_DCacheFlushRange(ptr,len) ((void)0)' >"$inc/xil_cache.h"
 echo 'char *strchr(const char *,int);' >"$inc/string.h"
 cat software/rtos/include/string.h >>"$inc/string.h"
+if [ "${FS_WRITER:-}" = 1 ]; then
+    exec python3 tools/software/firmware.py app software/boot/sd_writer.c software/fs/disk.c software/bsp/sd.c "$ff/ff.c" \
+        -I "$inc" -I "$ff/include" -DCLK_HZ=100000000 --isa rv32imc_zicsr_zifencei --output "$out"
+fi
 python3 tools/software/firmware.py app verification/software/fs_smoke.c software/fs/disk.c software/bsp/sd.c "$ff/ff.c" \
     -I "$inc" -I "$ff/include" -DCLK_HZ=${FS_HZ:-50000000} -DSD_DMA --isa rv32imc_zicsr_zifencei --output "$out"
 set -- software/boot/uart.c software/boot/sd_boot.c
@@ -39,5 +43,5 @@ python3 tools/software/firmware.py boot "$@" \
 kernel=${FREERTOS_KERNEL:-"$HOME/Workspace/STM32/RM_Class/temp_freertos/Middlewares/Third_Party/FreeRTOS/Source"}
 python3 tools/software/firmware.py app software/rtos/port.c software/rtos/context.S software/rtos/shell.c \
     "$kernel/tasks.c" "$kernel/queue.c" "$kernel/list.c" software/fs/disk.c software/bsp/sd.c "$ff/ff.c" -I "$inc" -I "$ff/include" \
-    -I software/rtos/include -I "$kernel/include" \
+    -I software/rtos/include -I "$kernel/include" -DFILE_SYSTEM_SET_FS_RPATH=2 \
     -DCLK_HZ=${FS_HZ:-50000000} -DSD_DMA --isa rv32imc_zicsr_zifencei --output "$out/shell"

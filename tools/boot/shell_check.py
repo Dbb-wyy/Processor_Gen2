@@ -22,10 +22,10 @@ def main():
         def run(command):
             port.write(command + b"\n")
             echo = port.readline()
-            output = port.read_until(b"rv> ", size=120)
-            if echo != command + b"\r\n" or not output.endswith(b"\r\nrv> "):
+            output = port.read_until(b"rv:/> ", size=120)
+            if echo != command + b"\r\n" or not output.endswith(b"\r\nrv:/> "):
                 raise RuntimeError(f"{command!r}: {echo!r} {output!r}")
-            return output[:-6]
+            return output[:-len(b"\r\nrv:/> ")]
 
         def check(command, expected):
             actual = run(command)
@@ -63,8 +63,8 @@ def main():
                 raise RuntimeError(f"APP.BIN output mismatch: {line!r}")
         print("APP.BIN RESET AND BOOT PASS", flush=True)
         port.write(b"\x03")
-        returned = port.read_until(b"rv> ", size=120)
-        if not returned.endswith(b"^C\r\nrv> "):
+        returned = port.read_until(b"rv:/> ", size=120)
+        if not returned.endswith(b"^C\r\nrv:/> "):
             raise RuntimeError(f"Ctrl+C return failed: {returned!r}")
         check(b"get", original)
         print("CTRL+C RETURN TO SHELL PASS")

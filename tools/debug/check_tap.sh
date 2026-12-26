@@ -62,3 +62,4 @@ detach
 echo PASS GDB load, step, hardware and software breakpoints\n
 EOF
 timeout 40 gdb-multiarch -nx -batch -x "$tmp/test.gdb" app.elf
+(cd "$root" && python3 -m verification.toolchain.ram_tap)

@@ -10,7 +10,7 @@ make doctor
 make test-tools
 make test-core ISA=machine
 make test
-make bitstream DEBUG=0
+make bit DEBUG=0
 ```
 
 [命令对照表](../../tools/README.md) 覆盖原先的 48 个 Shell 入口。保留 8 个包含专用判据、工具探测或软件构建的脚本，以及两个兼容入口。直接使用其他旧路径的外部自动化需要迁移。原来的 RV32I 默认核级测试对应 `make test-core ISA=rv32i`。

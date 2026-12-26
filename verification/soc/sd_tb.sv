@@ -48,14 +48,36 @@ module sd_tb #(parameter int HZ=50000000, parameter bit BOOT=0);
         repeat(5) @(negedge clk); external_rst=0;
         if(BOOT) begin
             if($test$plusargs("shell")) begin
-                exchange("", "rv> ");
-                exchange("unknown\r\n","unknown\r\nERR\r\nrv> ");
-                exchange("put hello\r","put hello\r\nOK\r\nrv> ");
-                exchange("gex\010t\n","gex\010 \010t\r\nhello\r\nrv> ");
+                exchange("", "rv:/> ");
+                exchange("unknown\r\n","unknown\r\nERR\r\nrv:/> ");
+                exchange("put hello\r","put hello\r\nOK\r\nrv:/> ");
+                exchange("gex\010t\n","gex\010 \010t\r\nhello\r\nrv:/> ");
+                if($test$plusargs("shell_input")) begin
+                    exchange("pwd\n","pwd\r\n/\r\nrv:/> ");
+                    exchange("ls -h\n","ls -h\r\nls [DIR]     List files and directories\r\nrv:/> ");
+                    exchange("clear\n","clear\r\n\033[2J\033[Hrv:/> ");
+                    exchange("mkdir DOC\n","mkdir DOC\r\nOK\r\nrv:/> ");
+                    exchange("cd doc\n","cd doc\r\nrv:/DOC> ");
+                    exchange("put local\n","put local\r\nOK\r\nrv:/DOC> ");
+                    exchange("get\n","get\r\nlocal\r\nrv:/DOC> ");
+                    exchange("ls\n","ls\r\nNOTE.TXT\r\nrv:/DOC> ");
+                    exchange("cd ..\n","cd ..\r\nrv:/> ");
+                    exchange("tree\n","tree\r\n/\r\n|-- BOOT.BIN\r\n|-- APP.BIN\r\n|-- NOTE.TXT\r\n|-- DOC/\r\n|   |-- NOTE.TXT\r\nrv:/> ");
+                    exchange("cd /DOC\n","cd /DOC\r\nrv:/DOC> ");
+                    exchange("cd BAD\n","cd BAD\r\nERR\r\nrv:/DOC> ");
+                    exchange("pwd\n","pwd\r\n/DOC\r\nrv:/DOC> ");
+                    $display("PASS directory prompt, pwd, ls, tree, cd, clear, help and local notes");
+                end
                 exchange("boot\n","boot\r\nOK\r\n");
-                exchange("",msg);
-                exchange("\003","^C\r\nrv> ");
-                exchange("get\r\n","get\r\nhello\r\nrv> ");
+                if ($test$plusargs("shell_input")) begin
+                    exchange("", "GEN2 UART | help | Ctrl+C: shell\r\napp> ");
+                    exchange("hex\010llo\r\n","hex\010 \010llo\r\nYou typed: hello\r\napp> ");
+                    exchange("upper Rv32\n","upper Rv32\r\nRV32\r\napp> ");
+                    exchange("len hello world\r","len hello world\r\n11\r\napp> ");
+                    $display("PASS interactive APP.BIN UART input, editing, upper and len");
+                end else exchange("",msg);
+                exchange("\003","^C\r\nrv:/> ");
+                exchange("get\r\n","get\r\nhello\r\nrv:/> ");
                 assert(card.writes>0 && rx>0 && tx>0 && dut.sys.cause==2 && !dut.sys.bootsel);
                 $display("PASS SD Shell echo and editing, put/get, APP.BIN and Ctrl+C return");
             end else if($test$plusargs("bad")) begin

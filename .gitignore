@@ -31,3 +31,6 @@ __pycache__/
 *.swp
 *~
 .DS_Store
+
+# Per-checkout application selection and terminal preferences
+/.gen2.local

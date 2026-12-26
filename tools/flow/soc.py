@@ -143,7 +143,8 @@ def fs():
     bench(out, "sd_tb", *CARD, lists=["io_soc"], args=["+fs"])
     firmware(out / "hello", "app", "software/examples/hello.c", "-DSHELL_RETURN", isa=ISA)
     exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"], flags=["-GBOOT=1'b1"], obj="boot_obj")
-    for kind in ("good", "bad", "shell"):
+    firmware(out / "interactive", "app", "software/examples/interactive.c", isa=ISA)
+    for kind in ("good", "bad", "shell", "shell_input"):
         py("tools/boot/fs_fixture.py", kind)
         run(exe, "+fs", "+" + kind, cwd=out)
 

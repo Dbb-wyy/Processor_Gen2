@@ -6,7 +6,7 @@
 
 我想通过这个项目探索 AI 能在多大程度上加快复杂 RTL 系统的设计、集成与验证，并在把整套系统做出来的过程中逐步学习处理器设计。
 
-**当前状态** · 完整 SoC 已通过 Vivado **100 MHz** 布线后时序检查。达芬奇 Lite 上的 100 MHz 普通版已通过 CPU、异常、中断和 UART 引导实测。
+**当前状态** · 标准版已通过 Vivado **100 MHz** 布线后时序检查。[达芬奇 Lite 实板验收](docs/bringup/m13-standard.md)覆盖 Flash 启动、JTAG 加载 RAM、GDB 硬件断点与串口交互。
 
 [快速开始](#快速开始) · [系统设计](#系统设计) · [验证结果](#验证结果) · [地址映射](docs/memory-map.md)
 
@@ -26,6 +26,10 @@ make test-core ISA=machine
 PASS: 152 runs, 14644 trace events compared
 ```
 
+## 开发板快速操作
+
+已配置标准版时，在仓库根目录运行 `make select APP=interactive`，然后用 `make dev` 下载到 RAM 并连接串口。Ctrl+] 退出终端。`make monitor` 只连接串口，`make flash-sd` 才会更新卡上应用。详见[命令边界](docs/guides/host-shell.md)和[工具指南](tools/README.md)。
+
 ## 系统设计
 
 CPU 直接从片上存储器执行程序，取指和数据访问各用一个端口。访问外设时，请求经 AXI4-Lite 到 APB4 的桥接模块送达外设。DMA 和调试模块通过仲裁器共享主 RAM 的访问通路。
@@ -41,7 +45,9 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 ### 从复位到 Shell
 
-复位后，[Boot ROM](software/boot/sd_boot.c) 在 FAT32 格式的 SD 卡中寻找 `BOOT.BIN`，校验通过后跳转到 RAM 执行。启动失败时，系统回退到 [UART 引导程序](software/boot/uart.c)。另有独立构建支持从 Flash 只读启动。
+[RV Shell 使用指南](docs/guides/rv-shell.md)涵盖串口连接、目录操作、应用启动、备份文件与常见问题。
+
+标准版默认保留 CPU 调试接口，DEBUG=0 仅用于实验。复位后，[Boot ROM](software/boot/sd_boot.c) 在 FAT32 格式的 SD 卡中寻找 `BOOT.BIN`，校验通过后跳转到 RAM 执行。SD 启动失败时，标准版先尝试 Flash 上 0x400000 的应用，再回退到 [UART 引导程序](software/boot/uart.c)。
 
 在仿真中，可以通过 [FreeRTOS Shell](software/rtos/shell.c) 输入 `put hello` 写入文件，用 `get` 读回内容，再用 `boot` 触发软件复位，切换到 `APP.BIN`。[文件系统测试](tools/flow/soc.py) 使用 SD 卡模型验证了这一过程。
 
@@ -76,12 +82,12 @@ export XILFFS_SRC=/path/to/xilffs_v5_5/src       # FatFs R0.15a
 
 make doctor             # 检查完整回归所需的工具和外部源码
 make test               # 运行全部自带功能回归，包含双仿真器和仿真 GDB
-make impl               # 两种调试配置的综合、布局布线及报告检查
+make impl DEBUG=both    # 两种调试配置的综合、布局布线及报告检查
 ```
 
 以上命令均无需开发板，不会向 FPGA 下载位流或写入 Flash。详细说明见[依赖与复现步骤](docs/verification/m10-offline.md)和[时序与 CDC 检查](docs/verification/m11-simulation.md)。
 
-只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bitstream DEBUG=0`。每个目标的结果保存在 `build/reports/`，详见[工具指南和旧命令对照表](tools/README.md)。
+只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bit DEBUG=0`。每个目标的结果保存在 `build/reports/`，详见[工具指南和旧命令对照表](tools/README.md)。
 
 ## 阅读与修改源码
 

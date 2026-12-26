@@ -22,7 +22,7 @@ python3 tools/boot/board_check.py
 python3 tools/boot/accept.py irq
 ```
 
-100 MHz 使用 [M11](../verification/m11-simulation.md) 普通版。缺少有效位流时先执行 make bitstream DEBUG=0。以下 program 命令会替换板上易失配置。每条命令成功后再继续。
+100 MHz 使用 [M11](../verification/m11-simulation.md) 普通版。缺少有效位流时先执行 make bit DEBUG=0。以下 program 命令会替换板上易失配置。每条命令成功后再继续。
 
 ```sh
 make program DEBUG=0

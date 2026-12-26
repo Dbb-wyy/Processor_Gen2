@@ -1,6 +1,7 @@
 """Build standalone boot or application images using the SoC address map."""
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import yaml
@@ -11,6 +12,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("mode", choices=("boot", "app", "jump"))
 parser.add_argument("sources", nargs="*", type=Path)
 parser.add_argument("--isa", choices=("rv32i","rv32im","rv32imc","rv32imc_zicsr_zifencei"), default="rv32i")
+parser.add_argument("--app-name")
 parser.add_argument("--output", type=Path, default=root/"build"/"firmware")
 parser.add_argument("-D", action="append", default=[], dest="defines")
 parser.add_argument("-I", action="append", default=[], type=Path, dest="includes")
@@ -18,7 +20,9 @@ args = parser.parse_args()
 regions = yaml.safe_load((root/"config/soc.yaml").read_text())["regions"]
 boot = args.mode != "app"
 code, data = ("BOOT_ROM","BOOT_RAM") if boot else ("MAIN_RAM","MAIN_RAM")
-out = args.output.resolve()/args.isa/args.mode
+if args.app_name is not None and (args.mode != "app" or not re.fullmatch(r"[A-Za-z0-9_]+", args.app_name)):
+    parser.error("--app-name requires an app and a simple name")
+out = args.output.resolve()/args.isa/(args.app_name or args.mode)
 out.mkdir(parents=True,exist_ok=True)
 lines = ["MEMORY {"]
 for name in dict.fromkeys((code,data)):
@@ -38,7 +42,7 @@ if args.mode == "jump":
     runtime = []
     sources = [root/"software/examples/jump.S",
                f"-Wl,--defsym=app_entry={regions['MAIN_RAM'][0]}"]
-run("gcc","-march="+args.isa,"-mabi=ilp32","-Os","-ffreestanding","-fno-builtin",
+run("gcc","-march="+args.isa,"-mabi=ilp32","-Os", *(["-g"] if args.app_name else []), "-ffreestanding","-fno-builtin",
     "-fno-tree-loop-distribute-patterns","-nostdlib","-static","-msmall-data-limit=0",
     "-I",root/"software/bsp/include","-T",rt/"image.ld","-Wl,--build-id=none,-Map=image.map",
     *("-I"+str(d.resolve()) for d in args.includes),

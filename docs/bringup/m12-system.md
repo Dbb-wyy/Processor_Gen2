@@ -45,6 +45,6 @@ EEPROM 补测使用 [存储验收脚本](../../tools/boot/storage_check.py) 的 
 
 ## Shell 输入回显与返回
 
-运行 `make images-shell` 后，把 build/sd-shell 下的 BOOT.BIN 和 APP.BIN 配套复制到 GEN2 卡根目录。BOOT.BIN 提供输入回显，支持退格及 CR、LF、CRLF。串口终端使用 115200 8N1，并关闭本地回显，避免输入显示两遍。
+运行 `make build-shell` 后，把 build/sd-shell 下的 BOOT.BIN 和 APP.BIN 配套复制到 GEN2 卡根目录。BOOT.BIN 提供输入回显，支持退格及 CR、LF、CRLF。串口终端使用 115200 8N1，并关闭本地回显，避免输入显示两遍。
 
 在 rv> 提示符输入 boot，测试应用会持续输出 C 程序的验收结果。按 Ctrl+C 后，测试应用发送 ^C 并触发软件复位，Boot ROM 重新加载 BOOT.BIN。此操作要求 GEN2 卡保持插入。自定义 APP.BIN 需要实现自己的退出处理。兼容旧板级镜像的普通 hello 构建保留原行为。

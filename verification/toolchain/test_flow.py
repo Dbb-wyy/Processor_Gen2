@@ -33,7 +33,7 @@ class FlowChecks(unittest.TestCase):
     def test_coverage(self):
         plan = list(cli.expand("test", self.suites))
         self.assertEqual(len(plan), len(set(plan)))
-        self.assertTrue(set(plan).isdisjoint({"upload", "program", "clean", "generate"}))
+        self.assertTrue(set(plan).isdisjoint({"upload", "flash-sd", "program", "clean", "generate"}))
         self.assertTrue({"test-muldiv", "test-tap", "test-dual", "sim", "sim-bscan",
                          "sim-dtm", "test-firmware", "test-flash", "test-fs", "test-rtos",
                          "test-debug", "test-io", "test-io-soc", "test-sd",
@@ -41,7 +41,7 @@ class FlowChecks(unittest.TestCase):
         self.assertEqual({x[5:] for x in plan if x.startswith("core-")}, set(cli.cpu.CORES))
 
     def test_reject_bad_plan(self):
-        for entries in ([], ["missing"], ["cycle"], ["program"], ["upload"], ["clean"]):
+        for entries in ([], ["missing"], ["cycle"], ["program"], ["upload"], ["flash-sd"], ["clean"]):
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 cli.execute("cycle", {"cycle": entries})
 

@@ -21,7 +21,7 @@ def board(stage):
     py("tools/check_jtag.py")
     for mode in modes():
         out = BUILD / "m11" / ("board" + mode)
-        boot_rom(out)
+        boot_rom(out, flash=mode == "1")
         vivado(out, "tools/board/impl.tcl", mode, stage)
         if stage != "synth":
             py("tools/board/check_reports.py", out, mode)
@@ -80,5 +80,5 @@ def program():
               *ROOT.glob("tools/filelists/*.f"), *ROOT.glob("tools/board/*.tcl"),
               ROOT / "rtl/platform/davinci_soc.xdc"]
     if not bit.is_file() or any(path.stat().st_mtime_ns > bit.stat().st_mtime_ns for path in inputs):
-        raise ValueError(f"missing or stale bitstream; run make bitstream DEBUG={mode}")
+        raise ValueError(f"missing or stale bitstream; run make bit DEBUG={mode}")
     vivado(out, "tools/bscan/hardware.tcl", "board" + mode)

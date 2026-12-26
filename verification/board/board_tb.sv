@@ -8,7 +8,9 @@ module board_tb #(parameter bit DEBUG_EN=1);
     wire [1:0] led;
     wire uart_txd,sd_clk,sd_cs,sd_mosi,flash_cs_n;
     davinci_soc #(.DEBUG_EN(DEBUG_EN)) dut(.key(2'b11),.sd_cd(1'b1),.sd_miso(1'b1),.*);
-    integer edges=0,boots=0;
+    integer edges=0,boots=0,flash_reads=0;
+    // The standard ROM checks the four application header words after SD fails.
+    always @(negedge flash_cs_n) if(dut.external_rst===0) flash_reads++;
     always @(posedge dut.clk) if(dut.external_rst===0) begin
         if($isunknown({dut.soc.core.xv,dut.soc.core.mv,dut.soc.core.wv,dut.soc.core.issue}))
             $fatal(1,"unknown pipeline control pc=%x",dut.soc.core.ipc);
@@ -18,14 +20,15 @@ module board_tb #(parameter bit DEBUG_EN=1);
     end
     always @(posedge sd_clk) if(!dut.external_rst) edges++;
     always @(posedge dut.clk) if(dut.external_rst===0) begin
-        if(dut.locked!==1 || flash_cs_n!==1 || iic_scl!==1 || iic_sda!==1)
+        if(dut.locked!==1 || (!DEBUG_EN && flash_cs_n!==1) || $isunknown(flash_cs_n) || iic_scl!==1 || iic_sda!==1)
             $fatal(1,"clock or peripheral idle");
         if(dut.soc.trace.valid && dut.soc.trace.kind!=core_types_pkg::RETIRE)
             $fatal(1,"trap %x",dut.soc.trace.pc);
     end
     task automatic boot;
         realtime start;
-        integer base;
+        integer base,previous_reads;
+        previous_reads=flash_reads;
         base=edges;
         sys_rst_n=1;
         wait(dut.locked===1);
@@ -39,6 +42,8 @@ module board_tb #(parameter bit DEBUG_EN=1);
         wait(dut.soc.p.sel && dut.soc.p.enable && dut.soc.p.write &&
             dut.soc.p.addr==soc_map_pkg::UART0_RXCTRL_ADDR);
         if(edges-base<80 || sd_cs!==1 || pwm_pin!==4'bzzzz) $fatal(1,"SD init or PWM idle");
+        if(flash_reads-previous_reads!=(DEBUG_EN ? 4 : 0) || flash_cs_n!==1)
+            $fatal(1,"wrong flash fallback count %d",flash_reads-previous_reads);
         boots++;
     endtask
     task automatic send_byte(input byte value);

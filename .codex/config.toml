@@ -1,2 +1,3 @@
 [agents]
+# 限制并发，允许同一任务按阶段串行委派多次。分工规则见 AGENTS.md。
 max_concurrent_threads_per_session = 1

@@ -72,10 +72,10 @@ def dual():
 
 def board():
     out = BUILD / "m11/xsim"
-    boot_rom(out)
     compile_sv(out, "rtl/debug/scan_dtm.sv", "rtl/platform/davinci_soc.sv",
                "verification/board/board_tb.sv", files="io_soc", glbl=True)
     for mode in modes():
+        boot_rom(out, flash=mode == "1")
         snapshot(out, "board_tb", "board_sim" + mode, ["PASS board .*boots=2"],
                  glbl=True, generics=dict(DEBUG_EN=mode))
 
