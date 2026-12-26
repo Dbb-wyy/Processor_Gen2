@@ -38,6 +38,7 @@ def acceptance_images():
     images(loader=True)
     out = BUILD / "m12"
     firmware(out / "clock", "app", "software/examples/clock_probe.c", isa=ISA)
+    firmware(out / "io", "app", "software/examples/io_board.c", isa=ISA)
     firmware(out / "irq", "app", "software/examples/irq_smoke.c", "-DUART_IRQ", isa=ISA)
     firmware(out / "cpu", "app", "software/examples/cpu_selftest.c",
              "software/examples/cpu_vectors.S", isa=ISA)

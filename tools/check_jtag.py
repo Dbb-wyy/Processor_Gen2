@@ -18,6 +18,7 @@ def check(path, content):
         raise ValueError(f'{path}: review device programming commands')
 
 allowed = {'tools/soc/read_tx.cfg':['irscan gen2.tap 0x03'],
+           'tools/bscan/sample_io.cfg':['irscan gen2.tap 0x09','irscan gen2.tap 0x01','irscan gen2.tap 0x09'],
            'tools/bscan/scan.cfg':['irscan gen2.tap 0x03'],
            'tools/dtm/scan.cfg':['irscan gen2.tap 0x03','irscan gen2.tap 0x22'],
            'config/openocd/xc7-dtm.cfg':['riscv set_ir idcode 0x09',

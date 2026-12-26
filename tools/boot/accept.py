@@ -12,20 +12,56 @@ def expect(port, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("test", choices=["irq", "cpu", "stream", "clock"])
+    parser.add_argument("test", choices=["irq", "cpu", "stream", "clock", "io", "io-reset"])
     parser.add_argument("--port")
     args = parser.parse_args()
     ports = [p.device for p in comports() if p.vid == 0x1a86 and p.pid in (0x7523, 0x5523)]
     if args.port is None and len(ports) != 1:
         parser.error(f"choose --port, CH340 candidates {ports}")
-    out = ROOT / "build/m12" / args.test / "rv32imc_zicsr_zifencei/app"
+    out = ROOT / "build/m12" / args.test.removesuffix("-reset") / "rv32imc_zicsr_zifencei/app"
     path = ROOT / "build/m09/hello.bin" if args.test == "stream" else out / "image.bin"
     frame = packet(path.read_bytes())
     with serial.Serial(args.port or ports[0], 115200, timeout=3, write_timeout=15, exclusive=True) as port:
         time.sleep(0.15)
+        if args.test == "io-reset":
+            # The running IO test accepts R only with the card removed.
+            port.reset_input_buffer()
+            port.write(b"R")
+            expect(port, b"SOFT RESET REQUEST\r\n")
+            time.sleep(1)
+            upload(port, frame)
+            expect(port, b"SOFT RESET PASS 2\r\nWDT FEED PASS\r\n")
+            print("PASS software reset cause 2 and WDT feed")
+            time.sleep(1)
+            upload(port, frame)
+            expect(port, b"WDT RESET PASS 4\r\n")
+            print("PASS watchdog reset cause 4")
+            return
         upload(port, frame)
         print(port.name, args.test, "G2U1 H/D/K", flush=True)
-        if args.test == "irq":
+        if args.test == "io":
+            expect(port, b"EXTERNAL RESET PASS 1\r\nTIMERS PASS PWM ON\r\nIN 7\r\n")
+            print("Press and release KEY0, KEY1, then insert and remove SD.", flush=True)
+            deadline = time.monotonic() + 240
+            for mask in (1, 2, 4):
+                seen = set()
+                while time.monotonic() < deadline:
+                    line = port.readline()
+                    if not line:
+                        continue
+                    print(line, flush=True)
+                    if line.startswith(b"FAIL"):
+                        raise SystemExit("GPIO failure")
+                    if line == b"IN 7\r\n" and len(seen) == 2:
+                        break
+                    if line == f"IN {7-mask}\r\n".encode():
+                        seen.add("low")
+                    if line == f"EDGE {mask}\r\n".encode():
+                        seen.add("irq")
+                else:
+                    raise SystemExit(f"GPIO timeout on mask {mask}")
+            print("PASS GPIO, timers and external reset. Run io-reset after PWM capture.")
+        elif args.test == "irq":
             expect(port, b"READY\r\n")
             port.write(b"U")
             expect(port, b"IRQ PASS\r\n")
