@@ -156,11 +156,12 @@ rv:/>
 | 现象 | 排查步骤 |
 | --- | --- |
 | 连接后空白 | 启动提示可能早已发出。先按一次回车，再检查端口、供电和波特率。`make monitor` 不会复位 CPU 或强制进入 Shell |
-| 显示 `GEN2 FLASH BOOT PASS` | 当前板的 Flash 测试应用正在运行。检查 FAT32 卡和根目录的 `BOOT.BIN`，插好卡后短按系统 RESET |
+| 显示 `GEN2 FLASH BOOT PASS` | Flash 测试应用正在运行。检查 FAT32 卡和根目录的 `BOOT.BIN`。如卡已在槽内且当前位流支持 G2R1，按 Ctrl+] 释放串口，在电脑上执行 `make reset MODE=shell`，再用 `make monitor` 连接 |
+| 运行 `make test-board` 后没有 Shell | 默认实板检查结束后停在 UART 加载器。确认卡上程序可信后，用 `make reset MODE=shell` 启动 Shell。若串口日志中有 `FALLBACK UART`，先排查对应启动镜像 |
 | 输入的字母重复 | Shell 已有输入回显，关闭电脑终端的本地回显 |
 | `clear` 打印 `␛[2J␛[H` | 改用 `make monitor` 或给 miniterm 添加 `-f direct`，确保终端支持 ANSI |
 | 命令返回 `ERR` | 先重试只读的 `pwd`。检查命令拼写、参数、输入长度、目录是否存在和 SD 卡状态。写命令报错后先用 `ls` 或 `get` 核对结果 |
 | `boot` 返回 `ERR` | 检查根目录是否有可读且大于 16 字节的 `APP.BIN`。`boot` 不接受文件名参数 |
 | `boot` 返回 `OK` 但没看到预期输出 | `OK` 仅表示 Shell 准备启动。ROM 还会检查镜像格式、入口和 CRC32。确认应用本身会输出串口信息，必要时用已知有效的镜像重新安装 |
 
-进一步阅读：[电脑端与板上命令的边界](host-shell.md) · [Shell 源码](../../software/rtos/shell.c) · [实板验收记录](../bringup/m13-standard.md)
+进一步阅读：[电脑端与板上命令的边界](host-shell.md) · [Shell 源码](../../software/rtos/shell.c) · [G2R1 一次性启动](../bringup/m13-1-5-reset.md) · [M13 实板验收记录](../bringup/m13-standard.md)

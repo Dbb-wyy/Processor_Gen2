@@ -6,6 +6,8 @@ module debug_module(
     input logic valid,
     output logic [33:0] response,
     output logic done,ndmreset,
+    output logic [2:0] boot_mode,
+    input logic boot_mode_take,
     output logic halt_req,resume_req,
     input logic halted,resume_ack,bus_idle,dma_idle,
     output logic debug_mode,
@@ -26,6 +28,7 @@ module debug_module(
     logic [2:0] cmderr,sberror,size;
     logic onaddr,ondata,inc,busyerror,store;
     logic [31:0] read_data;
+    logic [2:0] boot_pending;
     wire [6:0] addr=request[40:34];
     wire [31:0] data=request[33:2];
     wire wr=request[1:0]==2;
@@ -74,6 +77,8 @@ module debug_module(
             end
             7'h39: read_data=sbaddr;
             7'h3c: read_data=sbdata;
+            7'h70: read_data=32'h47325231; // G2R1 boot reset capability, version 1
+            7'h71: read_data[2:0]=boot_pending;
             default: ;
         endcase
     end
@@ -83,7 +88,12 @@ module debug_module(
         if(external_rst) begin
             active<=0; ndmreset<=0; halt<=0; resume<=0; nonexistent<=0;
             have_reset<=1;
+            boot_pending<=0;
+            boot_mode<=0;
         end else begin
+            if(boot_mode_take || (rst && !ndmreset)) boot_mode<=0;
+            if(done && wr && active && addr==7'h71 && !ndmreset)
+                boot_pending<=(data<=32'd4) ? data[2:0] : 3'd0;
             if(done && addr==7'h10 && wr) begin
                 active<=data[0];
                 ndmreset<=data[0] && data[1];
@@ -91,6 +101,10 @@ module debug_module(
                 resume<=data[0] && data[30];
                 nonexistent<=data[0] && data[16];
                 if(data[28] && !data[16]) have_reset<=0;
+                if(data[0] && data[1] && !ndmreset) begin
+                    boot_mode<=boot_pending;
+                    boot_pending<=0;
+                end else if(!data[0]) boot_pending<=0;
             end
             if(rst) have_reset<=1;
         end

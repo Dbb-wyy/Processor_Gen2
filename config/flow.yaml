@@ -8,6 +8,6 @@ suites:
   test-soc: [test-memory, test-bus, test-fabric, test-irq-units, test-uart, sim-soc,
              test-rx, sim-boot, test-irq, test-io, test-io-soc, test-sd, test-fs,
              test-flash, test-rtos, test-debug]
-  test-offline: [test-base, test-firmware, test-soc]
+  test-offline: [test-tools, test-base, test-firmware, test-soc]
   test-cores: [core-rv32i, core-rv32im, core-rv32imc, core-rv32imc_queue, core-machine]
   test: [test-offline, test-muldiv, test-cores, test-tap, test-dual, sim, sim-bscan, sim-dtm]

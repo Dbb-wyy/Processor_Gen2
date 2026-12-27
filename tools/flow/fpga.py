@@ -65,6 +65,31 @@ def legacy(kind):
     vivado(BUILD / folder, f"tools/{kind}/build.tcl")
 
 
+def check_bitstream_freshness(out, mode):
+    """Check timestamps of the local FPGA and boot ROM inputs."""
+    bit = out / "davinci_soc.bit"
+    rom_inputs = (
+        "software/boot/uart.c", "software/boot/sd_boot.c", "software/boot/boot.h",
+        "software/runtime/start.S", "software/runtime/memory.c", "software/runtime/image.ld",
+        "software/bsp/sd.c", "software/bsp/include/sd.h", "software/bsp/include/soc_map.h",
+        "software/fs/disk.c", "software/rtos/include/string.h", "config/soc.yaml",
+        "tools/software/firmware.py", "tools/software/fs_build.sh",
+    )
+    if mode == "1":
+        rom_inputs += ("software/boot/flash_boot.c",)
+    inputs = [out / "routed.dcp", out / "boot.mem", out / "synth.dcp",
+              *out.glob("*.rpt"), *ROOT.glob("rtl/*/*.sv*"),
+              *ROOT.glob("tools/filelists/*.f"), *ROOT.glob("tools/board/*.tcl"),
+              ROOT / "rtl/platform/davinci_soc.xdc", *(ROOT / name for name in rom_inputs)]
+    try:
+        stamp = bit.stat().st_mtime_ns if bit.is_file() else None
+        stale = stamp is None or any(path.stat().st_mtime_ns > stamp for path in inputs)
+    except FileNotFoundError:
+        stale = True
+    if stale:
+        raise ValueError(f"missing or stale bitstream; run make bit DEBUG={mode}")
+
+
 def program():
     """An explicit SRAM-only command. Never entered by any regression."""
     selected = modes()
@@ -74,11 +99,5 @@ def program():
     out = BUILD / "m11" / ("board" + mode)
     py("tools/check_jtag.py")
     py("tools/board/check_reports.py", out, mode)
-    bit = out / "davinci_soc.bit"
-    inputs = [out / "routed.dcp", out / "boot.mem", out / "synth.dcp",
-              *out.glob("*.rpt"), *ROOT.glob("rtl/*/*.sv*"),
-              *ROOT.glob("tools/filelists/*.f"), *ROOT.glob("tools/board/*.tcl"),
-              ROOT / "rtl/platform/davinci_soc.xdc"]
-    if not bit.is_file() or any(path.stat().st_mtime_ns > bit.stat().st_mtime_ns for path in inputs):
-        raise ValueError(f"missing or stale bitstream; run make bit DEBUG={mode}")
+    check_bitstream_freshness(out, mode)
     vivado(out, "tools/bscan/hardware.tcl", "board" + mode)

@@ -1,36 +1,21 @@
 module flash_tb;
+    localparam int UART_DIV=434;
     bit clk,external_rst=1,uart_rx_i=1;
     always #1 clk=!clk;
     logic [31:0] dout,oe;
     logic [3:0] pwm,flash_in;
     logic uart_tx_o,cs_n,sck,mosi,scl_low,sda_low;
     logic flash_cs_n,flash_sck,flash_drive,flash_out;
+    logic [40:0] dmi_request;
+    logic [33:0] dmi_response;
+    logic dmi_done;
+    bit dmi_valid;
     core_types_pkg::trace_t trace;
-    io_soc #(.ROM_FILE("rv32imc_zicsr_zifencei/boot/image.mem"))
-        dut(.dmi_request('0),.dmi_valid(1'b0),.dmi_response(),.dmi_done(),
-            .pins(0),.miso(1'b1),.scl_i(!scl_low),.sda_i(!sda_low),.*);
-    byte unsigned rom[2048];
-    int count,words,size,cycles;
-    logic [31:0] header;
-    bit quad,bad,launched;
-    always @(posedge flash_sck) begin
-        assert(!flash_cs_n && flash_drive==(count<32));
-        if(count<32) header={header[30:0],flash_out};
-        count++;
-        if(count==32) begin
-            assert(header[31:24]==(quad ? 8'h6b : 8'h03));
-            assert(32'(header[23:0])==32'h400000+words*4);
-        end
-    end
-    always @(posedge flash_cs_n) if(!external_rst) begin
-        assert(count==(quad ? 48 : 64));
-        words++; count=0;
-    end
-    always_comb begin
-        flash_in=15;
-        if(quad && count>=40) flash_in=4'(rom[words*4+(count-40)/2]>>(count[0] ? 0 : 4));
-        if(!quad && count>=32) flash_in[1]=rom[words*4+(count-32)/8][7-count%8];
-    end
+    io_soc #(.DEBUG_EN(1),.ROM_FILE("rv32imc_zicsr_zifencei/boot/image.mem"))
+        dut(.pins(0),.miso(1'b1),.scl_i(!scl_low),.sda_i(!sda_low),.*);
+    flash_model flash(.*);
+    int cycles;
+    bit bad,launched;
     always @(posedge clk) if(!external_rst) begin
         cycles++;
         if(trace.valid) begin
@@ -39,30 +24,60 @@ module flash_tb;
         end
         if(cycles>600000) $fatal(1,"timeout %x",trace.pc);
     end
+    task automatic dmi_write(input logic [6:0] address,input int value);
+        dmi_request={address,value,2'd2}; dmi_valid=1;
+        @(posedge clk);
+        assert(dmi_done && dmi_response[1:0]==0);
+        @(negedge clk); dmi_valid=0;
+        repeat(3) @(negedge clk);
+    endtask
+    task automatic send_byte(input byte value);
+        uart_rx_i=0; repeat(UART_DIV) @(negedge clk);
+        for(int i=0;i<8;i++) begin
+            uart_rx_i=value[i]; repeat(UART_DIV) @(negedge clk);
+        end
+        uart_rx_i=1; repeat(UART_DIV) @(negedge clk);
+    endtask
+    task automatic receive(input string msg);
+        for(int k=0;k<msg.len();k++) begin
+            @(negedge uart_tx_o); repeat(UART_DIV/2) @(negedge clk);
+            for(int b=0;b<8;b++) begin
+                repeat(UART_DIV) @(negedge clk); assert(uart_tx_o==msg[k][b]);
+            end
+            repeat(UART_DIV) @(negedge clk); assert(uart_tx_o);
+        end
+    endtask
     initial begin
         string msg;
-        int fd;
         msg="GEN2 RV32I C PASS 43\r\n";
-        quad=$test$plusargs("quad"); bad=$test$plusargs("bad");
-        fd=$fopen("flash.bin","rb"); assert(fd!=0);
-        size=$fread(rom,fd); $fclose(fd);
-        if(bad) rom[16]^=1;
+        bad=$test$plusargs("bad");
         repeat(5) @(negedge clk); external_rst=0;
+        if($test$plusargs("override")) begin
+            dmi_write('h10,1); dmi_write('h71,3);
+            dmi_write('h10,3); dmi_write('h10,1);
+            receive(bad ? "G2R1 flash FALLBACK UART\r\n" : "G2R1 flash OK\r\n");
+            assert(dut.boot_mode==0);
+        end
         if(bad) begin
-            wait(words==(size+3)/4);
+            wait(flash.words==(flash.size+3)/4);
             repeat(50000) @(negedge clk);
             assert(!launched && uart_tx_o);
+            fork
+                begin send_byte("G"); send_byte("2"); send_byte("U"); send_byte("1"); end
+                receive("H");
+            join
+            fork
+                begin repeat(12) send_byte(8'd0); end
+                receive("E");
+            join
+            assert(!launched);
+            $display("PASS corrupt Flash image entered G2U1 loader and returned H/E");
         end else begin
-            for(int k=0;k<msg.len();k++) begin
-                @(negedge uart_tx_o); repeat(217) @(negedge clk);
-                for(int b=0;b<8;b++) begin
-                    repeat(434) @(negedge clk); assert(uart_tx_o==msg[k][b]);
-                end
-                repeat(434) @(negedge clk); assert(uart_tx_o);
-            end
-            assert(launched && words==(size+3)/4);
+            receive(msg);
+            assert(launched && flash.words==(flash.size+3)/4);
         end
-        $display("PASS read-only Flash G2U1 boot quad=%b corrupt=%b words=%d",quad,bad,words);
+        $display("PASS read-only Flash G2U1 boot quad=%b corrupt=%b override=%b words=%d",
+                 flash.quad,bad,$test$plusargs("override"),flash.words);
         $finish;
     end
 endmodule

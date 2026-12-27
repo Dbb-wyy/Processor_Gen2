@@ -8,7 +8,7 @@ TASKS := test-tools test test-base test-offline test-soc test-cores test-core te
  test-rx test-uart test-irq test-io test-io-soc test-dma test-sd test-flash \
  test-fs test-rtos test-legacy test-forward test-dual sim sim-boot sim-soc sim-dtm \
  sim-bscan build-shell images-m12 images-boot images-soc fs-images check-jtag generate \
- apps select status build run monitor dev debug upload flash-sd flash-shell \
+ apps select status build run monitor dev debug upload flash-sd flash-shell reset test-board \
  ooc-memory ooc-fabric ooc-mul ooc-system synth impl bit build-soc build-boot \
  build-bscan build-dtm doctor clean program
 .PHONY: overview help list $(TASKS)
@@ -22,6 +22,7 @@ help: overview
 	@echo "Applications  APP=name overrides selection once. IMAGE=path skips compilation."
 	@echo "  make run [APP=name | IMAGE=app.elf]  |  make dev [PORT=auto BAUD=115200]"
 	@echo "  make upload APP=name  (UART bootloader, RAM only)"
+	@echo "  make reset [MODE=auto|shell|app|flash|uart]  |  make test-board"
 	@echo "SD writes     flash-sd [RUN=1] replaces APP.BIN | flash-shell replaces BOOT.BIN"
 	@echo "FPGA          synth | impl | bit [DEBUG=1] | program [DEBUG=1] (FPGA SRAM)"
 	@echo "Offline       doctor | build-shell | test-tools | test-core | test-soc | test"

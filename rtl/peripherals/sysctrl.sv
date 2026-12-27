@@ -1,6 +1,8 @@
 // External reset clears the cause. Internal reset retains it for the next boot.
 module sysctrl(
     input logic clk,external_rst,halted,
+    input logic [2:0] boot_mode,
+    output logic boot_mode_take,
     input lite_pkg::apb_t p,
     output lite_pkg::apb_rsp_t q,
     output logic rst,
@@ -17,10 +19,12 @@ module sysctrl(
     wire timeout=run && count==1 && !kick;
     assign rst=external_rst || pulse;
     assign freeze_timer=freeze[1:0] & {2{halted}};
+    assign boot_mode_take=!rst && p.sel && p.enable && !p.write && p.addr==SYSCTRL_BOOTMODE_ADDR;
     always_comb begin
         q='{ready:1,err:p.write && p.strb!=15,rdata:0};
         case(p.addr)
             SYSCTRL_BOOTSEL_ADDR: q.rdata[0]=bootsel;
+            SYSCTRL_BOOTMODE_ADDR: begin q.rdata[2:0]=boot_mode; q.err=p.write; end
             SYSCTRL_CAUSE_ADDR: begin q.rdata[2:0]=cause; q.err=p.write; end
             SYSCTRL_FREEZE_ADDR: q.rdata[2:0]=freeze;
             SYSCTRL_RESET_ADDR: if(!p.write || p.wdata!=32'h52535421) q.err=1;

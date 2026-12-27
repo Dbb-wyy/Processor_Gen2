@@ -75,6 +75,7 @@ ID 0 表示无请求，16–32 留作扩展。以下为当前已定义的寄存�
 | SYSCTRL_FREEZE | 0x3000A004 | RW | 调试暂停时 bit0/1 冻结两路定时器、2 冻结 WDT，默认 7 |
 | SYSCTRL_RESET | 0x3000A008 | WO | 写 0x52535421 请求系统复位 |
 | SYSCTRL_BOOTSEL | 0x3000A00C | RW | 软件复位保留，0 BOOT.BIN、1 APP.BIN，外部或 WDT 复位清零 |
+| SYSCTRL_BOOTMODE | 0x3000A010 | RO | 读取消费 JTAG 一次性启动覆盖，0 自动、1 Shell、2 App、3 Flash、4 UART |
 | SPI0_CTRL | 0x30002000 | RW | bit0 片选有效、1 RX 中断、2 丢弃 RX、3 DMA RX 自动发送 FF，模式 0 |
 | SPI0_DIV | 0x30002004 | RW | 半周期时钟数减一，16 位 |
 | SPI0_TX | 0x30002008 | WO | 低 8 位，MSB 先行 |

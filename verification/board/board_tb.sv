@@ -51,23 +51,51 @@ module board_tb #(parameter bit DEBUG_EN=1);
         for(int i=0;i<8;i++) begin uart_rxd=value[i]; #8680; end
         uart_rxd=1; #8680;
     endtask
-    task automatic check_header;
+    task automatic receive_byte(input byte expected);
         byte value;
         @(negedge uart_txd); #4340;
         for(int i=0;i<8;i++) begin #8680; value[i]=uart_txd; end
         #8680;
-        if(value!="H" || uart_txd!==1) $fatal(1,"UART header response %h",value);
+        if(value!=expected || uart_txd!==1) $fatal(1,"UART response %h wanted %h",value,expected);
+    endtask
+    logic [40:0] drive_dmi;
+    task automatic dmi_write(input logic [6:0] address,input int value);
+        @(negedge dut.clk);
+        drive_dmi={address,value,2'd2};
+        force dut.dmi_request=drive_dmi;
+        force dut.dmi_valid=1'b1;
+        @(posedge dut.clk);
+        if(!dut.dmi_done || dut.dmi_response[1:0]!=0) $fatal(1,"DMI write failed");
+        @(negedge dut.clk);
+        release dut.dmi_valid;
+        release dut.dmi_request;
+    endtask
+    localparam logic [111:0] UART_NOTICE={"G2R1 uart OK",8'h0d,8'h0a};
+    task automatic force_uart_boot;
+        integer sd_base,flash_base;
+        sd_base=edges; flash_base=flash_reads;
+        dmi_write('h10,1); dmi_write('h71,4);
+        dmi_write('h10,3); dmi_write('h10,1);
+        for(int i=$bits(UART_NOTICE)-1;i>=7;i-=8) receive_byte(UART_NOTICE[i-:8]);
+        fork
+            begin send_byte("G");send_byte("2");send_byte("U");send_byte("1");end
+            receive_byte("H");
+        join
+        if(edges!=sd_base || flash_reads!=flash_base || dut.soc.boot_mode!=0)
+            $fatal(1,"UART override accessed media or was not consumed");
+        $display("PASS board G2R1 UART override skips SD and Flash");
     endtask
     initial begin
         #400; boot();
         fork
             begin send_byte("G");send_byte("2");send_byte("U");send_byte("1");end
-            check_header();
+            receive_byte("H");
         join
         #4000; sys_rst_n=0;
         #500;
         if(dut.locked!==0 || dut.external_rst!==1) $fatal(1,"reset assertion");
         boot();
+        if(DEBUG_EN) force_uart_boot();
         // Isolate pad timing from timer programming, covered by the APB TB.
         @(negedge dut.clk);
         force dut.oe=32'h00000f03;
@@ -87,5 +115,5 @@ module board_tb #(parameter bit DEBUG_EN=1);
         $display("PASS board 50 to 100 MHz, MMCM lock/reset/relock, SD clocks=%0d, UART G2U1 -> H, boots=%0d",edges,boots);
         $finish;
     end
-    initial #3000000 $fatal(1,"timeout lock=%b reset=%b pc=%x",dut.locked,dut.external_rst,dut.soc.core.ipc);
+    initial #6000000 $fatal(1,"timeout lock=%b reset=%b pc=%x",dut.locked,dut.external_rst,dut.soc.core.ipc);
 endmodule

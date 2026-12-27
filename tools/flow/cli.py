@@ -6,7 +6,7 @@ import sys
 import time
 
 from .common import BUILD, ROOT, bench, py, run
-from . import cpu, environment, fpga, soc, xsim, terminal, workbench
+from . import board, cpu, environment, fpga, soc, xsim, terminal, workbench
 
 
 def shell(name):
@@ -21,6 +21,7 @@ HOST = {
     "debug": lambda: workbench.launch(debug=True),
     "upload": workbench.upload, "flash-sd": workbench.flash_sd,
     "flash-shell": workbench.flash_shell,
+    "reset": board.reset, "test-board": board.test_board,
 }
 TASKS = {
     **HOST,

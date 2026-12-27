@@ -1,6 +1,7 @@
 // Read-only, polled boot path. The file uses the UART G2U1 packet format.
 #include "ff.h"
 #include "soc_map.h"
+#include "boot.h"
 static FATFS fs;
 static FIL image;
 static uint32_t update(uint32_t crc, uint8_t byte) {
@@ -8,10 +9,10 @@ static uint32_t update(uint32_t crc, uint8_t byte) {
     for(int i=0;i<8;i++) crc=(crc>>1)^((crc&1u)?0xedb88320u:0u);
     return crc;
 }
-void try_sd(void) {
+void try_sd(enum boot_mode mode) {
     uint32_t h[4];
     volatile uint32_t *sel=(volatile uint32_t *)SOC_SYSCTRL_BOOTSEL_ADDR;
-    const char *name=*sel ? "0:/APP.BIN" : "0:/BOOT.BIN";
+    const char *name=(mode==BOOT_AUTO ? *sel!=0 : mode==BOOT_APP) ? "0:/APP.BIN" : "0:/BOOT.BIN";
     *sel=0;
     UINT n;
     if(f_mount(&fs,"0:",1)!=FR_OK || fs.fs_type!=FS_FAT32 ||
@@ -25,6 +26,7 @@ void try_sd(void) {
     for(unsigned i=4;i<12;i++) crc=update(crc,((uint8_t *)h)[i]);
     for(unsigned i=0;i<len;i++) crc=update(crc,dst[i]);
     if(~crc!=h[3] || ((dst[entry]&3)==3 && len-entry<4)) return;
+    if(mode!=BOOT_AUTO) boot_notice(mode,"OK");
     __asm__ volatile("fence.i\njalr zero,0(%0)"::"r"(SOC_MAIN_RAM_BASE+entry):"memory");
     __builtin_unreachable();
 }

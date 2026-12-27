@@ -5,14 +5,18 @@ module sd_tb #(parameter int HZ=50000000, parameter bit BOOT=0);
     logic [31:0] dout,oe;
     logic [3:0] pwm;
     logic uart_tx_o,cs_n,sck,mosi,scl_low,sda_low;
+    logic flash_cs_n,dmi_done;
+    bit dmi_valid;
+    logic [40:0] dmi_request;
+    logic [33:0] dmi_response;
     core_types_pkg::trace_t trace;
     logic miso;
-    io_soc #(.CLK_HZ(HZ),.ROM_FILE(BOOT ? "rv32imc_zicsr_zifencei/boot/image.mem" : "rv32i/jump/image.mem"),
+    io_soc #(.CLK_HZ(HZ),.DEBUG_EN(BOOT),.ROM_FILE(BOOT ? "rv32imc_zicsr_zifencei/boot/image.mem" : "rv32i/jump/image.mem"),
         .RAM_FILE(BOOT ? "" : "rv32imc_zicsr_zifencei/app/image.mem"))
-        dut(.dmi_request('0),.dmi_valid(1'b0),.dmi_response(),.dmi_done(),
-            .flash_in(4'hf),.flash_cs_n(),.flash_sck(),.flash_drive(),.flash_out(),.pins(32'ha5),.scl_i(!scl_low),.sda_i(!sda_low),.*);
+        dut(.flash_in(4'hf),.flash_sck(),.flash_drive(),.flash_out(),.pins(32'ha5),.scl_i(!scl_low),.sda_i(!sda_low),.*);
     sdhc_model card(.present(dout!=1),.*);
-    int cycles,rx,tx;
+    int cycles,rx,tx,flash_reads;
+    always @(negedge flash_cs_n) if(!external_rst) flash_reads++;
     always @(posedge clk) if(!external_rst) begin
         cycles++;
         if(dut.ack[2]) rx++;
@@ -40,14 +44,56 @@ module sd_tb #(parameter int HZ=50000000, parameter bit BOOT=0);
             begin for(int i=0;i<response.len();i++) receive_byte(response[i]); end
         join
     endtask
+    task automatic dmi_write(input logic [6:0] address,input int value);
+        dmi_request={address,value,2'd2}; dmi_valid=1;
+        @(posedge clk);
+        assert(dmi_done && dmi_response[1:0]==0);
+        @(negedge clk); dmi_valid=0;
+        repeat(3) @(negedge clk);
+    endtask
     bit launched;
     always @(posedge clk) if(trace.valid && trace.pc>=soc_map_pkg::MAIN_RAM_BASE) launched<=1;
     initial begin
         string msg;
+        int mode,expected_flash_reads;
         msg="GEN2 RV32I C PASS 43\r\n";
         repeat(5) @(negedge clk); external_rst=0;
         if(BOOT) begin
-            if($test$plusargs("shell")) begin
+            if($value$plusargs("override=%d",mode)) begin
+                expected_flash_reads=0;
+                dmi_write('h10,1); dmi_write('h71,mode);
+                dmi_write('h10,3); dmi_write('h10,1);
+                if(mode==4) begin
+                    exchange("", "G2R1 uart OK\r\n");
+                    exchange("G2U1","H");
+                    assert(!launched && card.clocks==0);
+                end else if($test$plusargs("invalid_image")) begin
+                    exchange("",mode==1 ? "G2R1 shell FALLBACK UART\r\n" : "G2R1 app FALLBACK UART\r\n");
+                    exchange("G2U1","H");
+                    assert(!launched && card.reads>0);
+                end else if(mode==1) begin
+                    int sd_reads,sd_clocks;
+                    exchange("", "G2R1 shell OK\r\nrv:/> ");
+                    assert(launched && flash_reads==0 && dut.boot_mode==0);
+                    sd_reads=card.reads; sd_clocks=card.clocks;
+                    dmi_write('h71,3); dmi_write('h10,3); dmi_write('h10,1);
+                    exchange("", "G2R1 flash FALLBACK UART\r\n");
+                    exchange("G2U1","H");
+                    expected_flash_reads=4;
+                    assert(flash_reads==expected_flash_reads && dut.boot_mode==0 &&
+                        card.reads==sd_reads && card.clocks==sd_clocks);
+                    dmi_write('h10,3); dmi_write('h10,1);
+                    exchange("", "rv:/> ");
+                    assert(card.reads>sd_reads);
+                    $display("PASS consecutive DMI resets: Shell, strict Flash failure to UART, automatic Shell");
+                end else begin
+                    exchange("", "G2R1 app OK\r\nGEN2 UART | help | Ctrl+C: shell\r\napp> ");
+                    exchange("\003","^C\r\nrv:/> ");
+                    assert(launched && dut.sys.cause==2 && !dut.sys.bootsel);
+                end
+                assert(dut.boot_mode==0 && flash_reads==expected_flash_reads && card.writes==0);
+                $display("PASS strict ROM boot override %0d invalid=%b",mode,$test$plusargs("invalid_image"));
+            end else if($test$plusargs("shell")) begin
                 exchange("", "rv:/> ");
                 exchange("unknown\r\n","unknown\r\nERR\r\nrv:/> ");
                 exchange("put hello\r","put hello\r\nOK\r\nrv:/> ");

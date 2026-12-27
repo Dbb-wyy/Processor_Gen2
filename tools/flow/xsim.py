@@ -76,7 +76,10 @@ def board():
                "verification/board/board_tb.sv", files="io_soc", glbl=True)
     for mode in modes():
         boot_rom(out, flash=mode == "1")
-        snapshot(out, "board_tb", "board_sim" + mode, ["PASS board .*boots=2"],
+        expected = ["PASS board .*boots=2"]
+        if mode == "1":
+            expected.append("PASS board G2R1 UART override")
+        snapshot(out, "board_tb", "board_sim" + mode, expected,
                  glbl=True, generics=dict(DEBUG_EN=mode))
 
 

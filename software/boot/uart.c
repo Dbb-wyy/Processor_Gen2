@@ -2,11 +2,25 @@
 // Fixed destination, little-endian fields. Only use trusted applications.
 #include <stdint.h>
 #include "soc_map.h"
+#include "boot.h"
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 
 static void send(unsigned byte) {
     while (!(REG(SOC_UART0_STATUS_ADDR)&1u)) {}
     REG(SOC_UART0_TXDATA_ADDR)=byte;
+}
+static void puts_rom(const char *s) {
+    while (*s) send((unsigned char)*s++);
+}
+void boot_notice(enum boot_mode mode, const char *result) {
+    const char *name=mode==BOOT_SHELL ? "shell" : mode==BOOT_APP ? "app" :
+                     mode==BOOT_FLASH ? "flash" : "uart";
+    puts_rom("G2R1 ");
+    puts_rom(name);
+    send(' ');
+    puts_rom(result);
+    puts_rom("\r\n");
+    while (!(REG(SOC_UART0_STATUS_ADDR)&2u)) {}
 }
 static int receive(void) {
     uint32_t start=REG(SOC_MTIMER_TIME_LO_ADDR);
@@ -54,13 +68,15 @@ static void load(void) {
     __builtin_unreachable();
 }
 int main(void) {
+#if defined(SD_BOOT) || defined(FLASH_BOOT)
+    enum boot_mode mode=REG(SOC_SYSCTRL_BOOTMODE_ADDR);
 #ifdef SD_BOOT
-    extern void try_sd(void);
-    try_sd();
+    if (mode==BOOT_AUTO || mode==BOOT_SHELL || mode==BOOT_APP) try_sd(mode);
 #endif
 #ifdef FLASH_BOOT
-    extern void try_flash(void);
-    try_flash();
+    if (mode==BOOT_AUTO || mode==BOOT_FLASH) try_flash(mode);
+#endif
+    if (mode!=BOOT_AUTO) boot_notice(mode,mode==BOOT_UART ? "OK" : "FALLBACK UART");
 #endif
     uint32_t sync=0;
     REG(SOC_UART0_RXCTRL_ADDR)=2;

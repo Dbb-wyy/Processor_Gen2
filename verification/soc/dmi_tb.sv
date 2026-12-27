@@ -52,6 +52,21 @@ module dmi_tb;
         op('h17,'h2207b1); op('h04,'h10000004,0);
         op('h10,3); op('h11,'hc3082,0);
         op('h10,1); op('h11,'hc0c82,0);
+        op('h70,'h47325231,0);
+        op('h71,2); op('h71,2,0);
+        assert(dut.boot_mode==0);
+        op('h10,3); op('h71,0,0); op('h71,4); op('h10,3);
+        assert(dut.boot_mode==2 && !dut.sys.bootsel);
+        op('h10,1); op('h10,3);
+        assert(dut.boot_mode==0); // Subsequent reset supersedes an unconsumed override.
+        op('h10,1); op('h71,3); op('h10,0); op('h10,1); op('h71,0,0);
+        op('h71,4); op('h71,8); op('h71,0,0);
+        op('h71,1); op('h10,3); op('h10,1); op('h71,3);
+        external_rst=1;
+        repeat(3) @(negedge clk); external_rst=0;
+        op('h10,1); op('h71,0,0);
+        assert(dut.boot_mode==0);
+        $display("PASS DMI boot capability, one-shot reset, invalid mode and reset clearing");
         $display("PASS DMI halt, abstract GPR/DPC, SBA 8/16/32, autoincrement, errors, RAM execution, ndmreset");
         $finish;
     end

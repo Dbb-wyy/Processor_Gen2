@@ -25,10 +25,11 @@ def devices():
                   if (port.vid, port.pid) in ch340)
 
 
-def _capture_start(port, start):
+def _capture_start(port, start, received=None):
     """Drain the serial driver while the launcher owns the host console."""
     done = Event()
-    received = bytearray()
+    if received is None:
+        received = bytearray()
 
     def capture():
         while not done.is_set():
@@ -59,8 +60,8 @@ def _relay(port, console, output):
                 return
 
 
-def monitor(start=None):
-    """Open PORT and optionally launch an application before taking over the TTY."""
+def open_port():
+    """Prepare an exclusive serial port with handshake lines disabled."""
     serial, _ = _pyserial()
     name = os.getenv("PORT") or "auto"
     if name == "auto":
@@ -76,17 +77,22 @@ def monitor(start=None):
         raise ValueError("BAUD must be a positive integer") from None
     if baud <= 0:
         raise ValueError("BAUD must be a positive integer")
-    if not sys.stdin.isatty():
-        raise ValueError("UART monitor requires an interactive terminal on stdin")
-
-    console = sys.stdin.fileno()
-    settings = termios.tcgetattr(console)
     port = serial.Serial(baudrate=baud, timeout=0.05, write_timeout=1, exclusive=True)
     port.port = name
     port.dtr = False
     port.rts = False
+    return port
+
+
+def monitor(start=None):
+    """Open PORT and optionally launch an application before taking over the TTY."""
+    port = open_port()
+    if not sys.stdin.isatty():
+        raise ValueError("UART monitor requires an interactive terminal on stdin")
+    console = sys.stdin.fileno()
+    settings = termios.tcgetattr(console)
     with port:
-        print(f"UART {name} at {baud} baud. Ctrl+] exits.", file=sys.stderr, flush=True)
+        print(f"UART {port.port} at {port.baudrate} baud. Ctrl+] exits.", file=sys.stderr, flush=True)
         startup = _capture_start(port, start) if start is not None else b""
         sys.stdout.flush()
         output = sys.stdout.buffer

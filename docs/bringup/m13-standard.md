@@ -2,6 +2,8 @@
 
 2026-12-26，正点原子达芬奇 Lite，XC7A35T，100 MHz。日常命令见[工具说明](../../tools/README.md)，串口命令见[电脑与板卡的边界](../guides/host-shell.md)。
 
+后续版本的 JTAG 一次性启动和验收入口见 [M13.1.5](m13-1-5-reset.md)。
+
 ## 标准配置
 
 - `make bit`、`make program`、`make synth`、`make impl` 默认 DEBUG=1。原生 FPGA 下载链保留，CPU 调试由 USER2 和 USER3 提供。连接失败时不会自动重配 FPGA。DEBUG=0 只用于无 CPU 调试的对照实验。

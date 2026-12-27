@@ -2,11 +2,13 @@
 import os
 import tempfile
 from pathlib import Path
-from .common import BUILD, CLOCKS, ISA, bench, firmware, py, run, verilate
+from .common import BUILD, CLOCKS, ISA, bench, boot_rom, firmware, py, run, verilate
 from ..boot.upload import packet
 
 APB = ("rtl/generated/soc_map_pkg.sv", "rtl/bus/lite_pkg.sv")
-CARD = ("verification/soc/sdhc_model.sv", "verification/soc/sd_tb.sv")
+SD_MODEL = "verification/soc/sdhc_model.sv"
+FLASH_MODEL = "verification/soc/flash_model.sv"
+CARD = (SD_MODEL, "verification/soc/sd_tb.sv")
 
 
 def copy_image(src, dst):
@@ -113,13 +115,15 @@ def flash():
     out = BUILD / "flash"
     app = firmware(out, "app", "software/examples/hello.c", isa=ISA)
     (out / "flash.bin").write_bytes(packet((app / "image.bin").read_bytes()))
-    exe = verilate(out, "flash_tb", "verification/soc/flash_tb.sv", lists=["io_soc"])
+    exe = verilate(out, "flash_tb", FLASH_MODEL, "verification/soc/flash_tb.sv", lists=["io_soc"])
     for mode in ("single", "quad"):
         firmware(out, "boot", "software/boot/uart.c", "software/boot/flash_boot.c",
                  "-DFLASH_BOOT", "-DFLASH_SLOT=0x400000u",
                  *(["-DFLASH_QUAD"] if mode == "quad" else []), isa=ISA)
         run(exe, "+" + mode, cwd=out)
         run(exe, "+" + mode, "+bad", cwd=out)
+        run(exe, "+" + mode, "+override", cwd=out)
+        run(exe, "+" + mode, "+override", "+bad", cwd=out)
 
 
 def shell_images():
@@ -133,7 +137,8 @@ def shell_images():
 
 def fs():
     out = BUILD / "fs"
-    run("sh", "tools/software/fs_build.sh", env={"FS_OUT": str(out), "FS_HZ": "50000000"})
+    run("sh", "tools/software/fs_build.sh",
+        env={"FS_OUT": str(out), "FS_HZ": "50000000", "FS_FLASH_SLOT": "0x400000u"})
     firmware(out, "jump")
     # Create a new image even after an interrupted test.
     with tempfile.TemporaryDirectory(dir=out) as tmp:
@@ -144,9 +149,40 @@ def fs():
     firmware(out / "hello", "app", "software/examples/hello.c", "-DSHELL_RETURN", isa=ISA)
     exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"], flags=["-GBOOT=1'b1"], obj="boot_obj")
     firmware(out / "interactive", "app", "software/examples/interactive.c", isa=ISA)
+    overrides = {"good": (("+override=2", "+invalid_image"),),
+                 "bad": (("+override=1", "+invalid_image"),),
+                 "shell_input": (("+override=1",), ("+override=2",), ("+override=4",))}
     for kind in ("good", "bad", "shell", "shell_input"):
         py("tools/boot/fs_fixture.py", kind)
         run(exe, "+fs", "+" + kind, cwd=out)
+        for args in overrides.get(kind, ()):
+            run(exe, "+fs", "+" + kind, *args, cwd=out)
+    mixed_boot()
+
+
+def mixed_boot():
+    """Run the 100 MHz DEBUG=1 boot policy against both SPI models."""
+    out = BUILD / "fs-mixed"
+    boot_rom(out, flash=True)
+    for source in ("sd", "flash", "uart"):
+        app = firmware(out / source, "app", "verification/soc/mixed_boot.c",
+                       f'-DBOOT_MARKER="{source.upper()}"', isa=ISA)
+        if source != "sd":
+            (out / f"{source}.bin").write_bytes(packet((app / "image.bin").read_bytes()))
+
+    exe = verilate(out, "mixed_boot_tb", SD_MODEL, FLASH_MODEL,
+                   "verification/soc/mixed_boot_tb.sv", lists=["io_soc"])
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        card = Path(tmp) / "card.img"
+        run("mkfs.fat", "-F", "32", "-s", "1", "-C", card, "65536")
+        card.replace(out / "card.img")
+    cases = {"good": ("sd-first", "force-flash"), "bad": ("sd-to-flash", "strict-sd")}
+    for kind, scenarios in cases.items():
+        py("tools/boot/fs_fixture.py", kind, "--mixed")
+        for scenario in scenarios:
+            log = out / f"{scenario}.log"
+            run(exe, "+fs", f"+case={scenario}", cwd=out, log=log)
+            print(log.read_text(), end="")
 
 
 def rtos():

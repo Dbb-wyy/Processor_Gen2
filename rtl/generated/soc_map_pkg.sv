@@ -86,6 +86,7 @@ package soc_map_pkg;
   localparam logic [31:0] SYSCTRL_FREEZE_ADDR = 32'h3000A004;
   localparam logic [31:0] SYSCTRL_RESET_ADDR = 32'h3000A008;
   localparam logic [31:0] SYSCTRL_BOOTSEL_ADDR = 32'h3000A00C;
+  localparam logic [31:0] SYSCTRL_BOOTMODE_ADDR = 32'h3000A010;
   localparam logic [31:0] SPI0_CTRL_ADDR = 32'h30002000;
   localparam logic [31:0] SPI0_DIV_ADDR = 32'h30002004;
   localparam logic [31:0] SPI0_TX_ADDR = 32'h30002008;

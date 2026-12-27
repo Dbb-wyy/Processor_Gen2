@@ -29,6 +29,8 @@ module io_soc #(parameter string ROM_FILE="", RAM_FILE="",parameter int CLK_HZ=5
     logic dma_ready,dma_take;
     logic halt_req,resume_req,resume_ack,reg_ready,reg_take,debug_mode;
     logic bus_idle,dma_idle,dbg_ready,dbg_take,ndmreset;
+    logic [2:0] boot_mode;
+    logic boot_mode_take;
     debug_req_t reg_req;
     rsp_t reg_rsp,dbg_rsp;
     data_req_t dbg;
@@ -38,6 +40,7 @@ module io_soc #(parameter string ROM_FILE="", RAM_FILE="",parameter int CLK_HZ=5
         assign halt_req=0; assign resume_req=0; assign reg_req='0; assign reg_take=0;
         assign dbg='0; assign dbg_take=0; assign debug_mode=0; assign ndmreset=0;
         assign dmi_response=0; assign dmi_done=0;
+        assign boot_mode=0;
     end
     core32 #(.DEBUG_EN(DEBUG_EN),.M_EN(1),.C_EN(1),.SYS_EN(1)) core(.clk_i(clk),.rst_i(rst),.if_req_o(fetch),.if_req_ready_i(fetch_ready),
         .if_rsp_i(inst),.if_rsp_ready_o(inst_ready),.d_req_o(cpu),.d_req_ready_i(cpu_ready),

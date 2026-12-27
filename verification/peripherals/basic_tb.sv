@@ -10,7 +10,7 @@ module basic_tb;
     gpio32 gpio(.q(g),.irq(gi),.*);
     pwm_timer timer0(.q(t0),.irq(i0),.pwm(a),.freeze(freeze_timer[0]),.*);
     pwm_timer #(.BASE(TIMER1_BASE)) timer1(.q(t1),.irq(i1),.pwm(b),.freeze(freeze_timer[1]),.*);
-    sysctrl sys(.q(s),.*);
+    sysctrl sys(.boot_mode(3'd0),.boot_mode_take(),.q(s),.*);
     always_comb case(p.addr[15:12])
         1:q=g;
         4:q=t0;

@@ -4,6 +4,8 @@
 
 首次了解项目可以从[取指前端图解](guides/fetch-guide.pdf)开始。准备复现实验时，先看[整机离线验收](verification/m11-simulation.md)。早期设计记录保留了当时的方案与取舍，当前验证范围以验收记录为准。
 
+使用 G2R1 调试接口时，参阅 [JTAG 一次性启动与实板检查](bringup/m13-1-5-reset.md)。`make test` 可在没有开发板的电脑上运行。`make test-board` 会复位已连接的处理器并改变正在运行的程序。
+
 | 目录 | 内容 |
 | --- | --- |
 | [design](design/) | [规格评审](design/m02-review.md)、[架构冻结清单](design/m03-freeze.md)、[ISA](design/m03-isa.md)、[五级流水线](design/m03-pipeline.md)与[调试接口](design/m03-debug.md) |

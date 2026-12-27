@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "soc_map.h"
+#include "boot.h"
 #ifndef FLASH_SLOT
 #error Supply a verified read-only slot address
 #endif
@@ -18,7 +19,7 @@ static uint32_t update(uint32_t crc, uint8_t byte) {
     for(int i=0;i<8;i++) crc=(crc>>1)^((crc&1u)?0xedb88320u:0u);
     return crc;
 }
-void try_flash(void) {
+void try_flash(enum boot_mode mode) {
     uint32_t h[4];
     for(unsigned i=0;i<4;i++) h[i]=read_word(FLASH_SLOT+4*i);
     uint32_t len=h[1],entry=h[2],crc=UINT32_MAX;
@@ -35,6 +36,7 @@ void try_flash(void) {
         }
     }
     if(~crc!=h[3] || ((dst[entry]&3)==3 && len-entry<4)) return;
+    if(mode!=BOOT_AUTO) boot_notice(mode,"OK");
     __asm__ volatile("fence.i\njalr zero,0(%0)"::"r"(SOC_MAIN_RAM_BASE+entry):"memory");
     __builtin_unreachable();
 }

@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [快速开始](../README.zh-CN.md#快速开始) · [依赖版本](../docs/verification/m10-offline.md) · [整机验收](../docs/verification/m11-simulation.md)
 
-Run GNU Make from the repository root. The default goal prints help. All regression and implementation targets work without a board. See the table below before using hardware commands.
+Run GNU Make from the repository root. The default goal prints help. `make test` runs offline. `make test-board` resets a connected processor and leaves it in the UART loader by default.
 
 在仓库根目录运行 `make` 查看帮助，`make list` 列出全部目标。首次体验只需 Python 3.9+、PyYAML、Verilator、Make、C++ 和支持 RV32 的 GCC/Binutils。完整回归还需要 C 编译器、OpenOCD、GDB、mkfs.fat、XSim 和两份外部源码。请先加载 Vivado 环境，在命令行指定 FREERTOS_KERNEL 和 XILFFS_SRC，示例见[中文首页](../README.zh-CN.md#复现完整构建)。
 
@@ -16,7 +16,7 @@ make status
 make dev
 ```
 
-先执行前四条离线查看。最后一条需要带调试接口的 FPGA，会停止当前应用、覆盖主 RAM 并接入串口。只运行可信程序，先停止正在进行的设备写入。详见 [Make 与 RV Shell 的边界](../docs/guides/host-shell.md)。
+前三条只用本地工程。`make status` 还会枚举 USB 设备。最后一条需要带调试接口的 FPGA，会停止当前应用、覆盖主 RAM 并接入串口。只运行可信程序，先停止正在进行的设备写入。详见 [Make 与 RV Shell 的边界](../docs/guides/host-shell.md)。
 
 | 命令 | 效果 |
 | --- | --- |
@@ -28,6 +28,8 @@ make dev
 | `make monitor` | 只连接 UART。Ctrl+] 退出终端，Ctrl+C 传给应用，保留 ANSI |
 | `make dev` | 编译，先打开串口，再执行 RAM 下载，显示启动输出。串口打开失败就不下载 |
 | `make debug` | 加载带符号 ELF 到 RAM，停在入口并进入 gdb-multiarch。可执行 `hbreak main`、`continue`、`stepi`、`detach`、`quit` |
+| `make reset [MODE=auto\|shell\|app\|flash\|uart]` | 支持 G2R1 时通过 JTAG 复位 SoC，指定本次启动来源 |
+| `make test-board` | 实板 DMI 身份、UART 引导和可选可信镜像检查，生成 JSON 与原始日志 |
 | `make flash-sd` | 备份并更新 SD 的 APP.BIN。默认返回 Shell，加 RUN=1 启动应用 |
 | `make flash-shell` | 构建并只更新 SD 的 BOOT.BIN，保留 APP.BIN |
 | `make program` | 通过原生 JTAG 替换 FPGA SRAM 配置。不会自动写入配置 Flash |
@@ -36,21 +38,23 @@ make dev
 
 在 .gen2.local 可另写 PORT、BAUD、JTAG_KHZ、V，每行一个 KEY=value，不做 shell 展开。命令行临时覆盖优先。默认 PORT=auto（唯一 CH340）、BAUD=115200、JTAG_KHZ=1000。V=1 显示应用构建与 OpenOCD 下载明细。旧的 firmware、images-shell 和 bitstream 入口分别改为 build、build-shell 和 bit。
 
+复位模式、可信镜像选项和失败恢复规则见 [M13.1.5 实板操作](../docs/bringup/m13-1-5-reset.md)。
+
 ## Common targets · 常用入口
 
 | Command | Scope · 覆盖范围 |
 | --- | --- |
 | `make doctor` | 检查工具路径和 FreeRTOS、FatFs 必要文件。实际版本兼容性由回归验证 |
-| `make test-tools` | 工具链自测，检查任务覆盖、失败传播、日志、清理范围及上板前的参数检查 |
+| `make test-tools` | 工具链自测，检查任务覆盖、失败传播、日志、清理范围及上板前的参数检查。板级命令使用软件桩，串口终端测试使用伪终端 |
 | `make test-core` | 默认 machine。ISA 可选 rv32i、rv32im、rv32imc、rv32imc_queue、machine |
 | `make test-cores` | 上述五种配置分别与参考模型比对 |
 | `make test-soc` | 存储、总线、引导、中断、外设、DMA、SD、Flash、FatFs、FreeRTOS、调试模块 |
-| `make test-offline` | 基础规格、固件检查和 test-soc，使用 OpenOCD dummy，无需 XSim |
+| `make test-offline` | 工具链自测、基础规格、固件检查和 test-soc，使用 OpenOCD dummy，无需 XSim |
 | `make test-dma` | DMA 单元测试。要验证 UART 和 SPI 并发，再跑 `make test-io-soc` |
 | `make test-dual` | Verilator 和 XSim 共用前递与 GCC 外设并发测试 |
 | `make test-tap` | 通过本机 Unix socket 运行 OpenOCD 和 GDB 仿真 |
 | `make sim` | 板级 XSim，覆盖 MMCM、复位、UART 回退。可用 DEBUG 选择单版 |
-| `make test` | 全部 36 项自带功能回归，含 test-offline、乘除法、五种核、TAP、双仿真器、板级及两项扫描链仿真 |
+| `make test` | 全部 37 项自带功能回归，含 test-offline、乘除法、五种核、TAP、双仿真器、板级及两项扫描链仿真 |
 | `make test-legacy SOURCE=/path/to/app.c` | 可选的上代冒泡排序串口示例，外部输入不随仓库分发 |
 | `make build-shell` | 构建 100 MHz 板用 G2U1 镜像，输出 build/sd-shell/BOOT.BIN 和 APP.BIN |
 | `make images-m12` | 离线构建 10 份实板应用。串口操作见 [M12 验收步骤](../docs/bringup/m12-cpu.md) |
@@ -72,7 +76,7 @@ make dev
 
 **Hardware only · 仅实板使用**。以下操作不会被测试、综合或位流生成自动调用。
 
-- `make program DEBUG=0` 或 `make program DEBUG=1` 会通过原生 JTAG 替换 FPGA 当前 SRAM 配置。要求已有相应的最新位流、通过报告检查且只连接一条预期的 Digilent / XC7A35T 链路。不会写配置 Flash。
+- `make program DEBUG=0` 或 `make program DEBUG=1` 会通过原生 JTAG 替换 FPGA 当前 SRAM 配置。要求已有相应的最新位流、通过报告检查且只连接一条预期的 Digilent / XC7A35T 链路。不会写配置 Flash。下载前会检查本地 RTL、约束和 Boot ROM 输入的修改时间。修改独立 APP 或 Shell 不要求重建位流。外部 FatFs 源码或工具链变化后，请主动重新生成位流。
 - `make upload APP=hello PORT=/dev/ttyUSB0` 编译后向已处于 UART 引导状态的板子发送应用，需要 pyserial。省略 PORT 时仅自动选择唯一的 CH340。只运行可信固件。
 
 ## SD Shell · 串口目录操作

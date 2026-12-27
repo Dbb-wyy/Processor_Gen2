@@ -1,42 +1,55 @@
 # Processor_gen2 工程路线与验收
 
-[M04.1–2](bringup/m04-bscan.md) 和 [M04.3](bringup/m04-dtm.md) 通过实板传输验证，[M04.4](bringup/m04-firmware.md) 可生成裸机镜像。[M05 本地存储和总线](core/m05-fabric.md)功能仿真及 100 MHz 独立布线后时序通过，[M06 五级核](core/m06-core.md)已通过提交比对及联合独立时序验证。[M07 最小 SoC](bringup/m07-bringup.md) 已实测，M08 扩展和中断通过仿真，[M09 UART 引导](bringup/m09-loader.md)已在 50 MHz 实板运行。见[冻结基线](design/m03-freeze.md)。
+V1.0 的冻结基线采用达芬奇 Lite 上的 M13.1.5 标准版（`DEBUG=1`，100 MHz）。已通过布线后时序、SRAM 位流实板验收、配置 Flash 固化和 Flash 重载。物理掉电冷启动、冷启动后 JTAG 单步和完整离线回归（37/37）均已通过。2026-12-27 冻结为 `V1.0`。[M13.1.5 验收记录](bringup/m13-1-5-reset.md)
 
 | 里程碑 | 工作范围 | 通过条件 |
 |---|---|---|
 | 01 已确认 | 目标与平台 | 器件、时钟目标、自研边界、裸机和 FreeRTOS 目标明确 |
 | 02 规格评审通过 | 系统架构 | 确定 CPU、存储和外设边界，启动流程、地址表、时钟复位和中断连接一致 |
 | 03 规格已冻结 | ISA、微架构与软件约定 | 确定指令、ABI、CSR、陷阱、各流水级职责、暂停与冲刷优先级，列出逐拍接口示例 |
-| 04 基础验证通过 | 工程和验证基础 | 脚本可重建工程，运行仿真、编译 C、生成镜像，测试失败返回非零退出码，正式 CPU RTL 前通过 M04.1–3 调试链路验证 |
-| 05 独立验证通过 | 存储和互连 | 独立验证双口并行、字节写、同址冲突策略、非法地址、慢外设等待及写一次语义，复核 BRAM 推断 |
-| 06 基线通过 | RV32I 五级核 | 预装镜像取指，定向测试覆盖前递、停顿、分支冲刷、访存，比较指令提交结果与参考模型 |
-| 07 50 MHz 实板通过 | SoC 最小可运行版本 | 接入 UART 和板级时钟复位，GCC 裸机启动、全局变量、栈、串口输出通过仿真并在 50 MHz 上板复现 |
+| 04 基础验证通过 | 工程和验证基础 | 可重建工程、运行仿真、[生成裸机镜像](bringup/m04-firmware.md)，失败返回非零。实板调试传输见 [M04.1–2](bringup/m04-bscan.md) 和 [M04.3](bringup/m04-dtm.md) |
+| 05 [独立验证通过](core/m05-fabric.md) | 存储和互连 | 独立验证双口并行、字节写、同址冲突策略、非法地址、慢外设等待及写一次语义，复核 BRAM 推断 |
+| 06 [基线通过](core/m06-core.md) | RV32I 五级核 | 预装镜像取指，定向测试覆盖前递、停顿、分支冲刷、访存，比较指令提交结果与参考模型 |
+| 07 [50 MHz 实板通过](bringup/m07-bringup.md) | SoC 最小可运行版本 | 接入 UART 和板级时钟复位，GCC 裸机启动、全局变量、栈、串口输出通过仿真并在 50 MHz 上板复现 |
 | 08 [中断与 C 仿真通过](core/m08-irqs.md) | 扩展与中断 | 通过所选扩展、精确异常、机器定时器、外部中断及异常返回测试，验证错误路径无写入副作用 |
-| 09 UART 引导实板通过 | 独立引导与软件工具 | 串口下载两份不同镜像，无需重新生成位流。损坏镜像拒绝执行，复位可重新下载 |
+| 09 [UART 引导实板通过](bringup/m09-loader.md) | 独立引导与软件工具 | 串口下载两份不同镜像，无需重新生成位流。损坏镜像拒绝执行，复位可重新下载 |
 | 10 [离线联调](verification/m10-offline.md) | FreeRTOS | 板上可观察抢占、延时唤醒、队列通信、中断与任务协作，记录压力测试时长和栈余量 |
 | 11 [整机离线通过](verification/m11-simulation.md) | 收敛与发布 | 全量回归通过，检查约束覆盖和布线后建立、保持时序，100 MHz 上板复测，交付源码、脚本、报告和操作说明。125 MHz 单列为挑战 |
 | 11.5 [工具链重构](verification/m11-5-toolchain.md) | 统一构建入口 | Make 调度、测试组合与结果报告、迁移核对、双配置位流生成 |
 | 12 [整机实板通过](bringup/m12-system.md) | 实板集成验收 | 100 MHz CPU 与基础外设、SD/FAT32、UART 和 SPI DMA、板载 GDB、FreeRTOS、Flash 冷启动与原生 JTAG 复下载 |
+| 13 [标准位流与主机命令通过](bringup/m13-standard.md) | 100 MHz 调试版成为默认配置 | 原生 FPGA 下载、CPU 调试与 GDB、配置 Flash 固化、SD Shell 和串口应用切换 |
+| 13.1 Make 与 RV Shell 工作流完成 | 统一日常构建、部署和交互 | 使用 `select`、`dev`、`run`、`debug` 和 `monitor` 管理主机侧操作，经 JTAG 更新 SD 镜像，Shell 提供 FAT32 目录操作和 `boot`。[命令边界](guides/host-shell.md)与 [RV Shell 指南](guides/rv-shell.md) |
+| 13.1.5 [一次性启动与实板检查](bringup/m13-1-5-reset.md) | G2R1 复位接口、板级报告、V1.0 标准位流 | SRAM 临时位流通过身份、UART、SD Shell、SD 应用、Flash 应用和 RAM 六项实测。配置 Flash 编程、整片读回和重载通过 |
 
 M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收与 SPI0 读写并发、SD 扇区回读比对、Flash 与 SD 启动、文件写入后重新挂载校验、拔卡恢复和 Shell 切换应用。
 
-这些是建议的交付顺序。验证与资源检查贯穿实现过程。每次交付记录命令、预期值、实际值和未测项。仿真、综合、布局布线、板测分别标记。
+每次交付记录命令、预期值、实际值和未测项，分别标记仿真、综合、布局布线及板测结果。
+
+## V1.0 冻结范围
+
+- CPU 与软件接口沿用 [M03 架构基线](design/m03-freeze.md)。单核、顺序执行的 RV32IMC_Zicsr_Zifencei 五级流水线运行机器模式，软件使用 ILP32，片上主 RAM 为 128 KiB。[SoC 地址与寄存器](memory-map.md)
+- 标准位流通过 BSCANE2 USER2/USER3 接入 CPU 调试，原生 FPGA 配置继续可用。`make program` 临时配置 FPGA SRAM，`make run` 和 `make dev` 将应用装入易失 RAM。`DEBUG=0` 用于对照实验。
+- 标准版正常上电依次尝试 SD `BOOT.BIN`、Flash `0x400000` 只读应用槽和 UART 引导。G2R1 可为一次 DMI 复位选择 `auto`、`shell`、`app`、`flash` 或 `uart`。显式选择的 SD 或 Flash 镜像失效时直接回退到 UART，同时向主机报告启动请求失败。Shell 的 `boot` 和 interactive 的 Ctrl+C 继续使用软件复位切换程序。
+- Shell 与应用共用主 RAM。Shell 支持 FAT32 目录和 `NOTE.TXT` 读写，`boot` 加载卡根目录的 `APP.BIN`。`make flash-sd` 和 `make flash-shell` 分别更新卡上的 `APP.BIN` 和 `BOOT.BIN`。配置 Flash 是独立的固化流程。[主机和 Shell 命令边界](guides/host-shell.md)
+- `make test` 为离线回归。`make test-board` 会复位处理器，默认检查 G2R1 身份和 UART 引导握手。SD、Flash 和 RAM 应用检查由 `BOARD_TRUST` 显式启用。[实板检查和报告](bringup/m13-1-5-reset.md)
+
+M13.1.5 混合启动仿真覆盖双介质均有效时的 SD 优先和强制 Flash、SD 镜像损坏时的自动 Flash 回退，以及强制 Shell 失败时直接回到 UART。实板还验证了一次性模式被消费及 UART 超时后的单次恢复。配置 Flash 重载后通过 G2R1、UART 握手和 SD Shell `pwd` 检查。[启动与验收记录](bringup/m13-1-5-reset.md)
 
 ## M12.7–M12.11 系统实板验收
 
 [系统验收记录](bringup/m12-system.md) 汇总了 SD 启动、FAT32、板载 GDB、FreeRTOS 和 Shell 压力测试。
 
-## M12.6 DMA 与后续 EEPROM 验收
+## M12.6 DMA 与 EEPROM 补测
 
 - CPU 读写主 RAM 时，UART RX 和 TX 两个 DMA 通道同时运行。检查字节序列、各通道进度和完成状态，以及 CPU 测试区的数据一致性。
 - SPI 分别用 DMA 发送和接收 512 字节。用指定 GEN2 卡分区前的空白扇区完成写入、读回和恢复，验证恢复后的扇区内容。
 - [M12.6 实板记录](bringup/m12-dma.md) 中的 UART 双通道与 CPU 并发检查、SPI 写入回读及原扇区恢复均已通过。
 - DMA 补测通过 CH4/CH5 的 I²C 搬运、CH0 的 UART 循环接收以及越界错误中断和恢复。板级六个已连接通道均已跑通。
-- 补做 AT24C64 写入验收。先选定并备份一个字节，写入与原值不同的测试值，等待写周期完成并读回比较，然后恢复原值并再次读回。此项独立记录，可与下次无卡 UART 测试一起执行。
+- AT24C64 单字节写入、读回、恢复原值和再次读回已通过。[系统验收记录](bringup/m12-system.md)
 
 ## 2026-12-26 SPI 和 I²C 实板验收
 
-[M12.5](bringup/m12-storage.md) 已通过 AT24C64 读取、SDXC 的 SPI 初始化和重复扇区读取。后续验收 DMA、文件操作和 SD 启动。
+[M12.5](bringup/m12-storage.md) 已通过 AT24C64 读取、SDXC 的 SPI 初始化和重复扇区读取。
 
 ## 2026-12-26 基础外设实板验收
 
@@ -44,7 +57,7 @@ M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收�
 
 ## 2026-12-25 实板验收
 
-[M12.1–M12.3](bringup/m12-cpu.md) 已通过 50 MHz 按键复位重载、100 MHz 普通版启动、原生 JTAG 复下载、CPU 自检与三类中断。后续验证外设、DMA、存储介质、调试版和系统软件。
+[M12.1–M12.3](bringup/m12-cpu.md) 已通过 50 MHz 按键复位重载、100 MHz 普通版启动、原生 JTAG 复下载、CPU 自检与三类中断。
 
 ## 2026-12-23 整机离线验收（历史）
 
@@ -66,7 +79,7 @@ M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收�
 
 仓库保留独立批处理脚本。主 XPR 仍是初始工程。build 目录按 Git 忽略规则存放本地生成物，换机可按各阶段脚本重建。
 
-## 后续阶段输入
+## 初期实现约束（历史）
 
 M03 已确定接口与指令语义。M04 验证 BSCAN 链路。C2 的 CPU 侧集成已通过仿真，M11 已对比 DEBUG_EN 开关两种构建。
 

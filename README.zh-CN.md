@@ -6,7 +6,7 @@
 
 我想通过这个项目探索 AI 能在多大程度上加快复杂 RTL 系统的设计、集成与验证，并在把整套系统做出来的过程中逐步学习处理器设计。
 
-**当前状态** · 标准版已通过 Vivado **100 MHz** 布线后时序检查。[达芬奇 Lite 实板验收](docs/bringup/m13-standard.md)覆盖 Flash 启动、JTAG 加载 RAM、GDB 硬件断点与串口交互。
+**V1.0 基线** · M13.1.5 标准版（`DEBUG=1`）已通过达芬奇 Lite 的 **100 MHz** 布线后时序检查。一次性启动选择、UART 引导、SD Shell 和应用、Flash 应用槽及 JTAG 加载 RAM 已通过实板检查。配置 Flash 固化和从 Flash 重载均已通过。断电重启后，未重新下载位流即可通过 JTAG 单步调试。一次完整的 `make test` 通过全部 37 项。[实板验收与证据](docs/bringup/m13-1-5-reset.md)
 
 [快速开始](#快速开始) · [系统设计](#系统设计) · [验证结果](#验证结果) · [地址映射](docs/memory-map.md)
 
@@ -28,7 +28,9 @@ PASS: 152 runs, 14644 trace events compared
 
 ## 开发板快速操作
 
-已配置标准版时，在仓库根目录运行 `make select APP=interactive`，然后用 `make dev` 下载到 RAM 并连接串口。Ctrl+] 退出终端。`make monitor` 只连接串口，`make flash-sd` 才会更新卡上应用。详见[命令边界](docs/guides/host-shell.md)和[工具指南](tools/README.md)。
+标准版在同一条 JTAG 链上提供 CPU 调试和原生 FPGA 配置。`DEBUG=0` 用于对照实验。运行标准版时，在仓库根目录执行 `make select APP=interactive`，然后用 `make dev` 下载到易失 RAM 并连接串口。Ctrl+] 退出终端，`make monitor` 可重新连接。`make flash-sd` 更新卡上的 `APP.BIN`，`make flash-shell` 更新 `BOOT.BIN`。`make program` 将 FPGA 位流临时加载到 SRAM。[RV Shell 使用指南](docs/guides/rv-shell.md) · [电脑与板卡的命令边界](docs/guides/host-shell.md)
+
+位流支持 G2R1 时，`make reset MODE=shell` 可一次性启动 SD Shell。显式指定 SD 或 Flash 启动失败时，板上进入 UART 引导程序，命令返回失败。`make test` 运行离线回归。**`make test-board` 会复位实板处理器**，默认检查成功后停在 UART 引导程序。SD、Flash 和 RAM 应用检查需显式启用。[启动模式与实板检查](docs/bringup/m13-1-5-reset.md)
 
 ## 系统设计
 
@@ -45,17 +47,17 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 ### 从复位到 Shell
 
-[RV Shell 使用指南](docs/guides/rv-shell.md)涵盖串口连接、目录操作、应用启动、备份文件与常见问题。
+正常上电后，[Boot ROM](software/boot/sd_boot.c) 在 FAT32 格式的 SD 卡中寻找 `BOOT.BIN`，校验通过后跳转到 RAM 执行。SD 启动失败时，标准版先尝试 Flash 地址 `0x400000` 的只读应用槽，再回退到 [UART 引导程序](software/boot/uart.c)。
 
-标准版默认保留 CPU 调试接口，DEBUG=0 仅用于实验。复位后，[Boot ROM](software/boot/sd_boot.c) 在 FAT32 格式的 SD 卡中寻找 `BOOT.BIN`，校验通过后跳转到 RAM 执行。SD 启动失败时，标准版先尝试 Flash 上 0x400000 的应用，再回退到 [UART 引导程序](software/boot/uart.c)。
-
-在仿真中，可以通过 [FreeRTOS Shell](software/rtos/shell.c) 输入 `put hello` 写入文件，用 `get` 读回内容，再用 `boot` 触发软件复位，切换到 `APP.BIN`。[文件系统测试](tools/flow/soc.py) 使用 SD 卡模型验证了这一过程。
+在 [FreeRTOS Shell](software/rtos/shell.c) 中输入 `put hello` 可写入 `NOTE.TXT`，用 `get` 读回内容，用 `boot` 触发软件复位并启动卡根目录的 `APP.BIN`。interactive 示例响应 Ctrl+C，通过软件复位返回 Shell。Shell 和应用轮流使用同一块 RAM。[系统实板验收](docs/bringup/m12-system.md) · [文件系统测试](tools/flow/soc.py)
 
 ## 验证结果
 
 | 验证范围 | 已通过的项目 |
 | --- | --- |
 | [开发板实测](docs/bringup/m12-cpu.md) | 50 MHz 按键复位与串口恢复，100 MHz CPU 自检、三类中断、UART 连续 1000 行比对和原生 JTAG 复下载 |
+| [标准版与主机工具](docs/bringup/m13-standard.md) | GDB 硬件断点、JTAG 加载 RAM 和串口终端交互 |
+| [一次性启动与配置 Flash](docs/bringup/m13-1-5-reset.md) | SRAM 临时位流通过六项实板检查，配置 Flash 写入、整片读回校验和重载至 SD Shell 通过 |
 | [SoC 仿真](docs/verification/m10-offline.md) | UART 与 SPI DMA 并发、SDHC 和 Flash 模型、FAT32、FreeRTOS 调度，以及通过仿真 TAP 进行 OpenOCD/GDB 联调 |
 | [整机验证](docs/verification/m11-simulation.md) | Verilator 和 XSim 交叉验证前递与外设并发。板级 XSim 覆盖 MMCM 重锁及 UART 回退。调试开关两种配置均通过布线后时序检查 |
 
@@ -65,10 +67,10 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 | 调试功能 | LUT | FF | BRAM36 | DSP48E1 | WNS | WHS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 开启 | 7,040 | 4,357 | 37 | 4 | +0.034 ns | +0.035 ns |
-| 关闭 | 6,067 | 3,722 | 37 | 4 | +0.209 ns | +0.035 ns |
+| 开启（M13.1.5） | 7,147 | 4,363 | 37 | 4 | +0.033 ns | +0.081 ns |
+| 关闭（M13） | 6,067 | 3,722 | 37 | 4 | +0.209 ns | +0.035 ns |
 
-调试版的建立时间余量只有 34 ps。修改 RTL、约束或更换 Vivado 版本后，需要重新验证时序。
+调试版的建立时间余量为 33 ps。修改 RTL、约束或更换 Vivado 版本后，需要重新验证时序。
 
 ## 复现完整构建
 
@@ -96,4 +98,4 @@ make impl DEBUG=both    # 两种调试配置的综合、布局布线及报告检
 - 从 [io_soc.sv](rtl/soc/io_soc.sv) 入手，了解 CPU、外设、存储器和调试模块之间的连接。
 - 查看 [C 程序示例](software/examples/)、[板级支持包](software/bsp/)和[测试平台](verification/)。
 - 修改地址映射时，编辑 [config/soc.yaml](config/soc.yaml)，运行 `python3 tools/gen_soc.py`，将生成的 SystemVerilog 包、C 头文件和地址表一并提交。
-- [架构设计记录](docs/architecture.md)和[工程路线](docs/roadmap.md)收录了设计决策与待完成的实板验证项目。
+- [架构设计记录](docs/architecture.md)和[工程路线](docs/roadmap.md)收录了设计决策及 V1.0 基线。

@@ -45,20 +45,26 @@ def load_words(path, data, addr):
     return lines
 
 
-def execute(name, *configs):
+def execute(name, *configs, timeout=None, log=None):
     if len(adapters()) > 1:
         raise ValueError("multiple Digilent adapters connected, leave only the target connected")
     args = ["openocd", "-c", f"set gen2_khz {speed()}"]
     for config in configs:
         args += ["-f", config]
-    result = subprocess.run(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    log = ROOT/"build"/f"{name}-openocd.log"
+    log = log or ROOT/"build"/f"{name}-openocd.log"
+    try:
+        result = subprocess.run(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        log.write_bytes(error.output or b"")
+        raise ValueError(f"OpenOCD timed out after {timeout}s. See {log}") from error
     log.write_bytes(result.stdout)
     if result.returncode or os.getenv("V") == "1":
         print(result.stdout.decode(errors="replace"))
     if result.returncode:
         raise ValueError(f"OpenOCD failed. Check USB/JTAG ownership and debug bitstream. "
                          f"No automatic reconfiguration. See {log}")
+    return result.stdout
 
 
 def ram_script(folder, frame, debug=False):

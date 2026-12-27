@@ -1,14 +1,28 @@
 """Populate the generated, single-sector cluster FAT32 simulation fixture."""
+import argparse
+import os
+import stat
 import struct
-import sys
 from upload import packet, ROOT
 
-out = ROOT/"build/fs"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("kind", choices=("good", "bad", "shell", "shell_input"))
+parser.add_argument("--mixed", action="store_true", help="populate the 100 MHz mixed boot fixture")
+args = parser.parse_args()
+if args.mixed and args.kind not in ("good", "bad"):
+    parser.error("--mixed requires a good or bad fixture")
+out = ROOT/"build"/("fs-mixed" if args.mixed else "fs")
+card = out/"card.img"
+if out.resolve() != out or card.is_symlink() or not card.is_file():
+    parser.error("expected a generated regular card.img under build")
+
+
 def image(name):
     return bytearray(packet((out/name/"rv32imc_zicsr_zifencei/app/image.bin").read_bytes()))
 
-kind = sys.argv[1]
-data = image("hello")
+
+kind = args.kind
+data = image("sd" if args.mixed else "hello")
 files = [(b"BOOT    BIN", data)]
 if kind == "bad":
     data[-1] ^= 1
@@ -16,7 +30,10 @@ elif kind in ("shell", "shell_input"):
     if kind == "shell_input":
         data = image("interactive")
     files = [(b"BOOT    BIN", image("shell")), (b"APP     BIN", data)]
-with (out/"card.img").open("r+b") as f:
+with open(card, "r+b", opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW)) as f:
+    info = os.fstat(f.fileno())
+    if not stat.S_ISREG(info.st_mode) or info.st_size != 65536*1024:
+        parser.error("expected the generated 64 MiB FAT32 fixture")
     header = f.read(512)
     reserved = struct.unpack_from("<H", header, 14)[0]
     fats = header[16]

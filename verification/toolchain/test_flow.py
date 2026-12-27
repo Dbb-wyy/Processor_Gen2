@@ -31,9 +31,13 @@ class FlowChecks(unittest.TestCase):
             self.assertTrue(list(cli.expand(name, self.suites)))
 
     def test_coverage(self):
-        plan = list(cli.expand("test", self.suites))
-        self.assertEqual(len(plan), len(set(plan)))
-        self.assertTrue(set(plan).isdisjoint({"upload", "flash-sd", "program", "clean", "generate"}))
+        for name in ("test-offline", "test"):
+            with self.subTest(suite=name):
+                plan = list(cli.expand(name, self.suites))
+                self.assertEqual(len(plan), len(set(plan)))
+                self.assertIn("test-tools", plan)
+                self.assertTrue(set(plan).isdisjoint(cli.HOST.keys() | {"program", "clean", "generate"}))
+        plan = set(cli.expand("test", self.suites))
         self.assertTrue({"test-muldiv", "test-tap", "test-dual", "sim", "sim-bscan",
                          "sim-dtm", "test-firmware", "test-flash", "test-fs", "test-rtos",
                          "test-debug", "test-io", "test-io-soc", "test-sd",
@@ -99,6 +103,48 @@ class FlowChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "stale bitstream"):
                 fpga.program()
             launch.assert_not_called()
+
+    def test_bitstream_freshness_tracks_local_boot_rom_inputs(self):
+        root = self.out / "repo"
+        board = self.out / "board"
+        board.mkdir()
+        for name in ("routed.dcp", "boot.mem", "synth.dcp", "davinci_soc.bit"):
+            path = board / name
+            path.touch()
+            stamp = 2 if path.suffix == ".bit" else 1
+            os.utime(path, (stamp, stamp))
+        inputs = (
+            "rtl/platform/davinci_soc.xdc", "config/soc.yaml",
+            "software/boot/uart.c", "software/boot/sd_boot.c", "software/boot/boot.h",
+            "software/runtime/start.S", "software/runtime/memory.c", "software/runtime/image.ld",
+            "software/bsp/sd.c", "software/bsp/include/sd.h", "software/bsp/include/soc_map.h",
+            "software/fs/disk.c", "software/rtos/include/string.h",
+            "tools/software/firmware.py", "tools/software/fs_build.sh",
+        )
+        flash = "software/boot/flash_boot.c"
+        apps = ("software/boot/sd_writer.c", "software/examples/interactive.c", "software/rtos/shell.c")
+        for name in (*inputs, flash, *apps):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+            stamp = 3 if name in apps else 1
+            os.utime(path, (stamp, stamp))
+
+        with patch.object(fpga, "ROOT", root):
+            for name in inputs:
+                with self.subTest(source=name):
+                    path = root / name
+                    os.utime(path, (3, 3))
+                    for mode in ("0", "1"):
+                        with self.assertRaisesRegex(ValueError, f"stale bitstream.*DEBUG={mode}"):
+                            fpga.check_bitstream_freshness(board, mode)
+                    os.utime(path, (1, 1))
+            os.utime(root / flash, (3, 3))
+            fpga.check_bitstream_freshness(board, "0")
+            with self.assertRaisesRegex(ValueError, "stale bitstream.*DEBUG=1"):
+                fpga.check_bitstream_freshness(board, "1")
+            os.utime(root / flash, (1, 1))
+            fpga.check_bitstream_freshness(board, "1")
 
     def test_compile_only_is_not_a_simulation_pass(self):
         with patch.object(cli, "BUILD", self.out), patch.dict(os.environ, COMPILE_ONLY="1"), \
