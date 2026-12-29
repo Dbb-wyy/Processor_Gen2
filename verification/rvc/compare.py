@@ -1,9 +1,13 @@
 """Compare ordered retirement and bus streams independently across front ends."""
 from pathlib import Path
+import sys
 
-build = Path(__file__).resolve().parents[2]/'build'
-direct = build/'m08c/tests'
-queued = build/'m08q/tests'
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.flow.paths import VERILATOR
+
+direct = VERILATOR / 'core/rv32imc/tests'
+queued = VERILATOR / 'core/rv32imc_queue/tests'
 
 def cases(folder):
     return {p.relative_to(folder) for p in folder.glob('*/trace-*.txt')}

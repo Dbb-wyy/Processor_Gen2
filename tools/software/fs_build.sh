@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 ff=${XILFFS_SRC:-"$HOME/FPGA/Vivado/2025.2.1/data/embeddedsw/lib/sw_services/xilffs_v5_5/src"}
 test -f "$ff/ff.c" || { echo "Set XILFFS_SRC to xilffs_v5_5/src" >&2; exit 1; }
-out=${FS_OUT:-build/fs}
+out=${FS_OUT:-$(python3 -m tools.flow.paths fs)}
 inc=$out/compat
 mkdir -p "$inc"
 # Only the FatFs C implementation is linked. No Xilinx storage driver or cache.

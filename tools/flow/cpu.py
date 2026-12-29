@@ -1,18 +1,19 @@
 """CPU reference comparisons, arithmetic and memory subsystem checks."""
-from .common import BUILD, ISA, bench, firmware, py, run, verilate
+from .common import ISA, bench, firmware, py, run, verilate
+from .paths import VERILATOR
 
 CORES = {
-    "rv32i": ("m06", ()),
-    "rv32im": ("m08", ("M_EN",)),
-    "rv32imc": ("m08c", ("M_EN", "C_EN")),
-    "rv32imc_queue": ("m08q", ("M_EN", "C_EN", "FETCH_QUEUE")),
-    "machine": ("m08s", ("M_EN", "C_EN", "SYS_EN")),
+    "rv32i": (),
+    "rv32im": ("M_EN",),
+    "rv32imc": ("M_EN", "C_EN"),
+    "rv32imc_queue": ("M_EN", "C_EN", "FETCH_QUEUE"),
+    "machine": ("M_EN", "C_EN", "SYS_EN"),
 }
 TYPES = ("rtl/core/core_types_pkg.sv", "rtl/generated/soc_map_pkg.sv")
 
 
 def rvc():
-    out = BUILD / "m08c"
+    out = VERILATOR / "rvc"
     exe = verilate(out, "rvc_check", "rtl/core/rv32i_pkg.sv", "rtl/core/expand16.sv",
                    "verification/rvc/rvc_check.sv", cpp="verification/rvc/check.cpp")
     run(exe, cwd=out, log=out / "actual.txt")
@@ -22,8 +23,8 @@ def rvc():
 def core(mode):
     if mode not in CORES:
         raise ValueError("ISA must be one of " + ", ".join(CORES))
-    name, features = CORES[mode]
-    out = BUILD / name
+    features = CORES[mode]
+    out = VERILATOR / "core" / mode
     if "C_EN" in features:
         rvc()
     firmware(out, "jump")
@@ -38,7 +39,7 @@ def core(mode):
 
 
 def memory():
-    out = BUILD / "memory"
+    out = VERILATOR / "memory"
     for kind in ("boot", "app"):
         firmware(out, kind)
     bench(out, "local_tb", *TYPES, "rtl/memory/local_memory.sv",
@@ -50,7 +51,7 @@ def memory():
 
 
 def fabric():
-    out = BUILD / "fabric"
+    out = VERILATOR / "fabric"
     for kind in ("boot", "app"):
         firmware(out, kind)
     for bypass in (0, 1):
@@ -59,10 +60,10 @@ def fabric():
 
 
 def bus():
-    bench(BUILD / "bus", "lite_tb", *TYPES, "rtl/bus/lite_pkg.sv",
+    bench(VERILATOR / "bus", "lite_tb", *TYPES, "rtl/bus/lite_pkg.sv",
           "rtl/bus/lite_master.sv", "rtl/bus/lite_to_apb.sv", "verification/bus/lite_tb.sv")
 
 
 def debug():
-    bench(BUILD / "debug", "debug_tb", "verification/core/debug_tb.sv", lists=["core"])
-    bench(BUILD / "debug", "dmi_tb", "verification/soc/dmi_tb.sv", lists=["io_soc"], obj="dmi")
+    bench(VERILATOR / "debug", "debug_tb", "verification/core/debug_tb.sv", lists=["core"])
+    bench(VERILATOR / "debug", "dmi_tb", "verification/soc/dmi_tb.sv", lists=["io_soc"], obj="dmi")

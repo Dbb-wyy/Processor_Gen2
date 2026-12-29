@@ -20,6 +20,7 @@ V1.0 的冻结基线采用达芬奇 Lite 上的 M13.1.5 标准版（`DEBUG=1`，
 | 13 [标准位流与主机命令通过](bringup/m13-standard.md) | 100 MHz 调试版成为默认配置 | 原生 FPGA 下载、CPU 调试与 GDB、配置 Flash 固化、SD Shell 和串口应用切换 |
 | 13.1 Make 与 RV Shell 工作流完成 | 统一日常构建、部署和交互 | 使用 `select`、`dev`、`run`、`debug` 和 `monitor` 管理主机侧操作，经 JTAG 更新 SD 镜像，Shell 提供 FAT32 目录操作和 `boot`。[命令边界](guides/host-shell.md)与 [RV Shell 指南](guides/rv-shell.md) |
 | 13.1.5 [一次性启动与实板检查](bringup/m13-1-5-reset.md) | G2R1 复位接口、板级报告、V1.0 标准位流 | SRAM 临时位流通过身份、UART、SD Shell、SD 应用、Flash 应用和 RAM 六项实测。配置 Flash 编程、整片读回和重载通过 |
+| 13.2 [构建目录与归档完成](verification/m13-2-build.md) | 按功能整理构建产物，分开保存发布包、验收记录和硬件备份 | 离线回归 37/37 通过，100 MHz 标准位流的配置数据与 V1.0 一致。归档校验、防覆盖与清理保护通过，本轮未重新上板 |
 
 M08–M10 的新增验收项包括 DMA 与 CPU 同时访存、UART 循环接收与 SPI0 读写并发、SD 扇区回读比对、Flash 与 SD 启动、文件写入后重新挂载校验、拔卡恢复和 Shell 切换应用。
 

@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-tmp=$(mktemp -d)
+temp_root=$(python3 -m tools.flow.paths tmp)
+mkdir -p "$temp_root"
+tmp=$(mktemp -d "$temp_root/contract-XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 ulimit -c 0
 verilator --binary -j 2 --timing --Mdir "$tmp" -Irtl/core --top-module contract_tb \

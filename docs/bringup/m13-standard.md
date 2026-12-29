@@ -21,4 +21,4 @@
 7. 断电至少 3 秒并插回 GEN2 卡，开机后没有重下位流。验证目录 Shell、clear 的 ANSI 序列、ls --help、tree、boot 启动 SD 交互应用和 Ctrl+C 返回。随后通过 JTAG 直接加载 interactive 到 RAM，`make run APP=interactive` 耗时 0.39 秒，串口核对 `upper ram` 返回 RAM，Ctrl+C 再次回到 Shell。未重新写入 SD。
 8. 冷启动首次 pwd 回显正确但返回 ERR，重发成功。额外 10 次开关串口、100 次 pwd 及 10 次启动 SD 应用再 Ctrl+C 返回并立即 pwd 均通过。该复测未重复物理断电，首次异常的原因尚未确定。
 
-备份和硬件日志位于本机 build/m13/flash、build/m13，不随 Git 分发。应用槽内容是原有的 Flash 探针，未将 SD 卡应用复制到该槽。
+备份和硬件日志位于本机 artifacts/acceptance/V1.0/build/m13/flash、artifacts/acceptance/V1.0/build/m13，不随 Git 分发。应用槽内容是原有的 Flash 探针，未将 SD 卡应用复制到该槽。

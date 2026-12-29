@@ -74,7 +74,7 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 ## 复现完整构建
 
-在仓库根目录运行 GNU Make。用 `make help` 查看常用命令，用 `make list` 查看所有目标。仓库根目录的 Vivado 工程仍为初始工程，生成文件位于 `build/`。
+在仓库根目录运行 GNU Make。用 `make help` 查看常用命令，用 `make list` 查看所有目标。仓库根目录的 Vivado 工程仍为初始工程，可重建产物位于 `build/`。发布包和验收记录放在 `artifacts/`，硬件备份放在 `backups/`。详见[构建目录与归档](docs/verification/m13-2-build.md)。
 
 完整回归还需要支持 `remote_bitbang` 的 OpenOCD、`gdb-multiarch` 和 `mkfs.fat`。运行 XSim 和 FPGA 实现前，请加载 Vivado 环境。以下两份外部源码未随仓库分发，请根据本机安装位置设置路径。
 
@@ -89,7 +89,7 @@ make impl DEBUG=both    # 两种调试配置的综合、布局布线及报告检
 
 以上命令均无需开发板，不会向 FPGA 下载位流或写入 Flash。详细说明见[依赖与复现步骤](docs/verification/m10-offline.md)和[时序与 CDC 检查](docs/verification/m11-simulation.md)。
 
-只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bit DEBUG=0`。每个目标的结果保存在 `build/reports/`，详见[工具指南和旧命令对照表](tools/README.md)。
+只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bit DEBUG=0`。每个目标的结果保存在 `build/reports/regression/`，详见[工具指南和旧命令对照表](tools/README.md)。
 
 ## 阅读与修改源码
 

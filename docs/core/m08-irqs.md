@@ -14,6 +14,6 @@
 1. `make test-map` 校验地址表、SV 包和 C 头文件。
 2. `make test-irq-units` 验证计时频率、进位、比较值、非法访问、软件中断、32 源同级仲裁、31/32 优先级、阈值、领取、完成和重触发。
 3. `make test-irq` 用同一份 GCC 固件在 50 MHz 和 100 MHz 仿真。测试台在复位释放时给 ID 32 一个时钟周期的脉冲，软件依次触发 MSIP、设置 20 微秒期限并启用外部中断。检查所有提交 PC、三个原因码、三次 MRET 的精确返回、ID 32 各一次领取和完成，以及 UART 115200 8N1 的逐位输出 `IRQ PASS` 和 CRLF。两种配置均通过。
-4. `make ooc-system ISA=irq_soc` 以 100 MHz 约束实现 mini_soc，32 路来源及输出经过测试壳寄存器，使用完整随机 ROM、RAM，报告见 build/m08irq_shell。此壳包含中断外设，但 DMA 和调试端口仍关闭，资源数不能和 M08.3 直接相减。实板时钟、引脚及真实外部中断源尚未验证。
+4. `make ooc-system ISA=irq_soc` 以 100 MHz 约束实现 mini_soc，32 路来源及输出经过测试壳寄存器，使用完整随机 ROM、RAM，报告见 build/fpga/ooc/system/irq_soc。此壳包含中断外设，但 DMA 和调试端口仍关闭，资源数不能和 M08.3 直接相减。实板时钟、引脚及真实外部中断源尚未验证。
 
 Vivado 2025.2.1 实测，布线后 WNS +0.096 ns、WHS +0.106 ns，4,014 LUT、2,434 FF、37 块 BRAM36 等效、4 DSP48E1。最慢路径从主 RAM 到取指暂存器写使能。当前余量较小，新增外设和引导时继续复测。

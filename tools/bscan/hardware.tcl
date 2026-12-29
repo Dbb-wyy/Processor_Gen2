@@ -1,40 +1,42 @@
 # Run via Vivado batch. Default is inspection only.
 set target [lindex $argv 0]
 if {$target ni {{} inspect program dtm hello loader board0 board1}} {error "unsupported bitstream"}
-set image [expr {$target eq "dtm" ? "m043/dtm.bit" : "m041/probe.bit"}]
-if {$target eq "hello"} {set image m07/hello.bit}
-if {$target eq "loader"} {set image m09/loader.bit}
-if {$target in {board0 board1}} {set image m11/$target/davinci_soc.bit}
-set bit [file normalize [file join [file dirname [info script]] ../../build $image]]
+set root [file normalize [file join [file dirname [info script]] ../..]]
+set fpga [exec python3 $root/tools/flow/paths.py fpga]
+set image [expr {$target eq "dtm" ? "legacy/dtm/dtm.bit" : "legacy/bscan/probe.bit"}]
+if {$target eq "hello"} {set image legacy/soc/hello.bit}
+if {$target eq "loader"} {set image legacy/boot/loader.bit}
+set bit [file join $fpga $image]
 if {$target in {board0 board1}} {
-    set root [file normalize [file join [file dirname [info script]] ../..]]
+    set bit [file join [exec python3 $root/tools/flow/paths.py $target] davinci_soc.bit]
     exec python3 $root/tools/check_jtag.py
     exec python3 $root/tools/board/check_reports.py [file dirname $bit] [string index $target end]
     if {![file exists $bit]} {error "missing board bitstream"}
 }
 if {$target eq "dtm"} {
-    set root [file normalize [file join [file dirname [info script]] ../..]]
     set dir [file dirname $bit]
     exec python3 $root/tools/check_jtag.py
     foreach src {rtl/debug/scan_dtm.sv verification/dtm/probe.sv tools/dtm/build.tcl} {
         if {[file mtime $root/$src] > [file mtime $bit]} {error "rebuild stale DTM bitstream"}
     }
-    foreach {file pattern} {cdc.rpt {CDC-[0-9]+ +Critical} sim/result.log {Fatal:}} {
-        set f [open $dir/$file r]
+    set xsim [exec python3 $root/tools/flow/paths.py xsim]
+    set simlog [file join $xsim dtm result.log]
+    foreach {file pattern} [list $dir/cdc.rpt {CDC-[0-9]+ +Critical} $simlog {Fatal:}] {
+        set f [open $file r]
         set txt [read $f]
         close $f
         if {[regexp $pattern $txt]} {error "review $file before programming"}
-        if {$file eq "sim/result.log" && ![string match {*PASS: USER2/3*} $txt]} {error "simulation not passed"}
+        if {$file eq $simlog && ![string match {*PASS: USER2/3*} $txt]} {error "simulation not passed"}
     }
 }
 if {$target in {hello loader}} {
-    set root [file normalize [file join [file dirname [info script]] ../..]]
     set dir [file dirname $bit]
     exec python3 $root/tools/check_jtag.py
     set deps [concat [glob $root/rtl/*/*.sv] [list $root/rtl/platform/davinci_lite.xdc $root/tools/filelists/soc.f $root/tools/filelists/core.f $root/tools/filelists/fabric.f $root/rtl/core/core_ports.svh]]
     if {$target eq "loader"} {
         lappend deps $root/rtl/platform/loader_rx.xdc $root/tools/boot/build.tcl $dir/loader.mem $root/software/boot/uart.c
-        set f [open $dir/sim.log r]
+        set verilator [exec python3 $root/tools/flow/paths.py verilator]
+        set f [open [file join $verilator loader sim.log] r]
         set result [read $f]
         close $f
         if {![string match {*PASS: G2U1*} $result]} {error "loader simulation not passed"}

@@ -1,6 +1,7 @@
 """Shared OpenOCD transport for the Gen2 RAM loader and SD writer."""
 import os
 from pathlib import Path
+import shlex
 import struct
 import subprocess
 import tempfile
@@ -9,6 +10,7 @@ if __package__:
     from .upload import BASE, LIMIT, ROOT
 else:
     from upload import BASE, LIMIT, ROOT
+from tools.flow.paths import DEBUG
 
 
 def adapters(sysfs=Path("/sys/bus/usb/devices")):
@@ -51,7 +53,8 @@ def execute(name, *configs, timeout=None, log=None):
     args = ["openocd", "-c", f"set gen2_khz {speed()}"]
     for config in configs:
         args += ["-f", config]
-    log = log or ROOT/"build"/f"{name}-openocd.log"
+    log = log or DEBUG / "openocd" / f"{name}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
     try:
         result = subprocess.run(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 timeout=timeout)
@@ -81,7 +84,9 @@ def ram_script(folder, frame, debug=False):
 
 
 def start(frame, elf=None):
-    with tempfile.TemporaryDirectory(dir=ROOT/"build", prefix="jtag-") as tmp:
+    folder = DEBUG / ("gdb" if elf is not None else "openocd")
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder, prefix="ram-") as tmp:
         cfg = ram_script(Path(tmp), frame, debug=elf is not None)
         if elf is None:
             execute("ram", "config/openocd/digilent.cfg", "config/openocd/ram.cfg", cfg)
@@ -90,10 +95,10 @@ def start(frame, elf=None):
         if len(adapters()) > 1:
             raise ValueError("multiple Digilent adapters connected")
         # Pipe transport keeps the debug session local. No ELF path enters Tcl.
-        server = (f"openocd -l build/debug-openocd.log -c 'set gen2_khz {speed()}' "
+        log = folder / "openocd.log"
+        server = (f"openocd -l {shlex.quote(str(log.relative_to(ROOT)))} -c 'set gen2_khz {speed()}' "
                   f"-c 'set gen2_debug 1' -f config/openocd/digilent.cfg "
                   f"-f config/openocd/ram.cfg -f {cfg}")
-        log = ROOT/"build/debug-openocd.log"
         log.unlink(missing_ok=True)
         subprocess.run(["gdb-multiarch", "-nx", "-q", "-iex", "set auto-load off",
                         "-ex", f"mem {BASE:#x} {BASE+LIMIT:#x} rw",

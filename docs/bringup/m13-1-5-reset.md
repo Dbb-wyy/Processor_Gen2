@@ -38,7 +38,7 @@ make test-board BOARD_TRUST=shell,app,flash,ram
 
 检查结束后，开发板继续运行最后启动的程序。默认检查成功后停在 UART 引导程序，全选成功后停在 RAM 中的 `hello.c`。工具不会自动重启到其他介质。恢复 Shell 前，先确认卡内镜像可信且当前允许复位，再执行 `make reset MODE=shell`。
 
-`PORT` 默认自动选择唯一 CH340，`BAUD` 默认 115200，`JTAG_KHZ` 默认 1000。`BOARD_TIMEOUT` 控制单次 OpenOCD 操作和每项串口等待的秒数，默认 8，范围 1–60。每次命令的报告和原始日志见 `build/{reset,test-board}/run-*/report.json` 同目录下的 `*.uart.bin` 和 `*.openocd.log`。`make test` 仍是离线测试。
+`PORT` 默认自动选择唯一 CH340，`BAUD` 默认 115200，`JTAG_KHZ` 默认 1000。`BOARD_TIMEOUT` 控制单次 OpenOCD 操作和每项串口等待的秒数，默认 8，范围 1–60。每次命令的报告和原始日志见 `artifacts/acceptance/{reset,test-board}/run-*/report.json` 同目录下的 `*.uart.bin` 和 `*.openocd.log`。`make test` 仍是离线测试。
 
 读取报告时，先看顶层 `status`。工具在每个步骤前后原子替换报告。`RUNNING` 表示尚未正常收尾，进程中断时可从 `active` 了解当时在执行哪一步。只有 `PASS` 才表示本轮已启用的检查全部通过。`results` 中的 `MANUAL` 不计入通过项，`FAIL` 和 `BLOCKED` 会使整轮失败。自动恢复成功也会保留最初的失败结论。
 
@@ -79,7 +79,7 @@ OpenOCD 暂停后台轮询后写入并读回模式，再确认复位的拉起与
 
 ### 两种启动介质同时存在时
 
-`make test-fs` 还会在 100 MHz、`DEBUG=1` 的 SoC 仿真中同时连接 SDHC 和 SPI Flash 模型。三个测试应用分别输出 `MIXED SD`、`MIXED FLASH` 和 `MIXED UART`。测试既检查最终运行的程序，也统计两个接口的实际访问。日志位于 `build/fs-mixed/`。
+`make test-fs` 还会在 100 MHz、`DEBUG=1` 的 SoC 仿真中同时连接 SDHC 和 SPI Flash 模型。三个测试应用分别输出 `MIXED SD`、`MIXED FLASH` 和 `MIXED UART`。测试既检查最终运行的程序，也统计两个接口的实际访问。日志位于 `build/sim/verilator/fs-mixed/`。
 
 | 场景 | 预期运行来源 | 必须满足的条件 | 日志 |
 | --- | --- | --- | --- |
@@ -92,9 +92,9 @@ OpenOCD 暂停后台轮询后写入并读回模式，再确认复位的拉起与
 
 ### 标准位流
 
-混合仿真重新生成的 `build/fs-mixed/boot.mem` 与标准实现的 `build/m11/board1/boot.mem` 逐字节一致。可在仓库根目录用 `cmp build/fs-mixed/boot.mem build/m11/board1/boot.mem` 复核。
+混合仿真重新生成的 `build/sim/verilator/fs-mixed/boot.mem` 与标准实现的 `build/fpga/standard/boot.mem` 逐字节一致。可在仓库根目录用 `cmp build/sim/verilator/fs-mixed/boot.mem build/fpga/standard/boot.mem` 复核。
 
-Vivado 2025.2.1 的标准位流在 100 MHz 下完成实现，WNS +0.033 ns，WHS +0.081 ns，WPWS +3.870 ns。报告位于 `build/m11/board1`。位流 SHA-256 为 `da22930950b1efd5cbb7b9280874af44ec7960b4c52a656ec4c09167604a04e1`。
+Vivado 2025.2.1 的标准位流在 100 MHz 下完成实现，WNS +0.033 ns，WHS +0.081 ns，WPWS +3.870 ns。V1.0 报告位于 `artifacts/releases/V1.0/reports`。位流 SHA-256 为 `da22930950b1efd5cbb7b9280874af44ec7960b4c52a656ec4c09167604a04e1`。
 
 ## 2026-12-27 实板验收
 
@@ -107,7 +107,7 @@ Vivado 2025.2.1 的标准位流在 100 MHz 下完成实现，WNS +0.033 ns，WHS
 | 显式 auto | 原卡在槽内，默认顺序进入 Shell，pwd 返回 / |
 | 超时和单次恢复 | 向 UART 加载器发送 G2U1，收到 H 后只发一个头字节。ROM 超时返回 E，测试桩据此注入一次失败。验收工具保留 FAIL，只执行一次恢复并通过 H/E 握手。后续 Shell 和 pwd 通过 |
 
-本机证据分别在 `build/test-board/run-1g4e2rxz/`、`build/m1315-board/run-r5x_ky7a/` 和 `build/test-board/run-vl67rjlg/`。最后一份报告的 FAIL 是故障注入所要求的结果。自动恢复的验证范围仅为上述通信故障。本阶段未做物理断电、按键或热插拔验证。
+本机证据分别在 `artifacts/acceptance/V1.0/build/test-board/run-1g4e2rxz/`、`artifacts/acceptance/V1.0/build/m1315-board/run-r5x_ky7a/` 和 `artifacts/acceptance/V1.0/build/test-board/run-vl67rjlg/`。最后一份报告的 FAIL 是故障注入所要求的结果。自动恢复的验证范围仅为上述通信故障。本阶段未做物理断电、按键或热插拔验证。
 
 ### 配置 Flash 固化
 
@@ -115,14 +115,14 @@ Vivado 2025.2.1 的标准位流在 100 MHz 下完成实现，WNS +0.033 ns，WHS
 
 整片读回与预期镜像逐字节一致，配置区之后的全部内容未变，包括 `0x400000` 的应用槽。写后整片 SHA-256 为 `0c3a604d8d06f256afe52bdbc6f9df5dcd3bf546ea8386becf9350f7f7ac38dd`。
 
-通过 `boot_hw_device` 从 Flash 重载，DONE=1，串口出现 `rv:/>`。未重新下载位流，直接执行 `make test-board BOARD_TRUST=shell`，G2R1 身份、UART 握手和 Shell 的 pwd 均通过。物理冷启动见下节。备份和日志位于本机 `build/m1315/flash/`，重载后验收见 `build/test-board/run-_h57z145/`。
+通过 `boot_hw_device` 从 Flash 重载，DONE=1，串口出现 `rv:/>`。未重新下载位流，直接执行 `make test-board BOARD_TRUST=shell`，G2R1 身份、UART 握手和 Shell 的 pwd 均通过。物理冷启动见下节。备份和日志位于本机 `artifacts/acceptance/V1.0/build/m1315/flash/`，重载后验收见 `artifacts/acceptance/V1.0/build/test-board/run-_h57z145/`。
 
 ### V1.0 物理冷启动与调试复测
 
 2026-12-27，保持 GEN2 卡在槽内，拔下供电的两根 USB-C 线，确认电源灯熄灭，至少 3 秒后先接串口，再接 JTAG。主机记录到 CH340 离线和重新枚举。未执行 RESET、下载位流或加载 RAM 程序，串口在主机发送命令前输出了 `rv:/>`。
 
-临时主机脚本首次发送了字面量反斜杠和 r。退格清除未提交的输入、改用回车后，首条实际执行的 `pwd` 返回根目录。OpenOCD 0.12 识别到 G2R1 和 4 个触发器。暂停处理器并执行单步，PC 从 `0x10000BAA` 前进到 `0x10000BAC`。恢复运行后再次执行 `pwd`，仍返回 `/`。记录见本机 `build/v1.0/cold.log` 和 `build/v1.0/pc-step.log`。
+临时主机脚本首次发送了字面量反斜杠和 r。退格清除未提交的输入、改用回车后，首条实际执行的 `pwd` 返回根目录。OpenOCD 0.12 识别到 G2R1 和 4 个触发器。暂停处理器并执行单步，PC 从 `0x10000BAA` 前进到 `0x10000BAC`。恢复运行后再次执行 `pwd`，仍返回 `/`。记录见本机 `artifacts/acceptance/V1.0/build/v1.0/cold.log` 和 `artifacts/acceptance/V1.0/build/v1.0/pc-step.log`。
 
 ### V1.0 全量回归
 
-2026-12-27，依赖检查 `make doctor` 通过，单次 `make test` 按计划顺序完成全部 37 项，均为 PASS。包括混合启动、模拟 TAP、Verilator 与 XSim 交叉验证、两种调试配置的板级仿真和扫描链仿真。验收时保留的日志与报告位于本机 `build/v1.0/test.log` 和 `build/v1.0/test.json`。
+2026-12-27，依赖检查 `make doctor` 通过，单次 `make test` 按计划顺序完成全部 37 项，均为 PASS。包括混合启动、模拟 TAP、Verilator 与 XSim 交叉验证、两种调试配置的板级仿真和扫描链仿真。验收时保留的日志与报告位于本机 `artifacts/acceptance/V1.0/build/v1.0/test.log` 和 `artifacts/acceptance/V1.0/build/v1.0/test.json`。

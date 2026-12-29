@@ -25,7 +25,7 @@ make impl
 
 - 双仿真器回归包含前递定向测试和同一组 GCC 固件的 SoC 测试，覆盖 50 MHz、100 MHz 和 50 MHz 调试版，检查 UART 循环接收、SPI DMA 传输 512 字节、PWM 中断和停核排空。单独复跑前递用 make test-forward。
 - 板级 XSim 使用 UNISIM 原语。50 MHz 输入经 MMCM 倍频到 100 MHz，连续 100 周期应耗时 1 µs。模拟无卡，Boot ROM 尝试 SD 后回退到 UART，收到 G2U1 后回复 H。再次拉低复位，检查失锁、重锁和第二次启动。另有控制信号和分支操作数的未知值检查。
-- 板级实现可用 `make impl DEBUG=1` 或 `make impl DEBUG=0` 单独构建调试版或普通版。报告分别在 build/m11/board1 和 board0。检查 BSCANE2 数量分别为 2 和 0。调试版只占用 USER2、USER3，脚本不下载位流，不写 Flash。
+- 板级实现可用 `make impl DEBUG=1` 或 `make impl DEBUG=0` 单独构建调试版或普通版。报告分别在 build/fpga/standard 和 build/fpga/experimental。检查 BSCANE2 数量分别为 2 和 0。调试版只占用 USER2、USER3，脚本不下载位流，不写 Flash。
 
 ## 验收边界
 

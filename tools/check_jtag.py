@@ -7,6 +7,10 @@ root = Path(__file__).resolve().parents[1]
 def check(path, content):
     commands = [s.strip() for s in content.splitlines()
                 if s.strip() and not s.lstrip().startswith('#')]
+    if path == 'tools/flow/package.tcl':
+        if commands != ['write_cfgmem -format mcs -size 16 -interface SPIx1 -loadbit "up 0x0 davinci_soc.bit" -file standard.mcs']:
+            raise ValueError(f'{path}: unexpected offline packaging command')
+        return
     for line in commands:
         if re.search(r'efuse|cfgmem|jtag_disable|disable_jtag|fuse_cntl|bitstream\.readback\.security|program_hw_spi|jprogram|ftdi_eeprom', line, re.I):
             raise ValueError(f'{path}: review programming or security setting: {line}')

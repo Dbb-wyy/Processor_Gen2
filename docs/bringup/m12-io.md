@@ -15,9 +15,9 @@ python3 tools/boot/accept.py io
 看到 PWM ON 对应的按键操作提示后，观察两颗用户 LED，依次按下并松开 KEY0、KEY1，再插入并完全拔出 SD 卡。各状态保持约 1 秒。此时只检测卡槽开关。程序持续输出 PWM，保持无卡。随后运行以下命令。
 
 ```sh
-mkdir -p build/m124
-openocd -f tools/bscan/sample_io.cfg >build/m124/pwm.log 2>&1
-python3 tools/bscan/check_io.py build/m124/pwm.log
+mkdir -p artifacts/acceptance/io
+openocd -f tools/bscan/sample_io.cfg >artifacts/acceptance/io/pwm.log 2>&1
+python3 tools/bscan/check_io.py artifacts/acceptance/io/pwm.log
 python3 tools/boot/accept.py io-reset
 ```
 

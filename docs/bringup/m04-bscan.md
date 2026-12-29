@@ -9,13 +9,13 @@
 ```sh
 make sim-bscan
 make build-bscan
-(cd build/m041 && vivado -mode batch -source ../../tools/bscan/hardware.tcl)
-(cd build/m041 && vivado -mode batch -source ../../tools/bscan/hardware.tcl -tclargs program)
+(cd build/fpga/legacy/bscan && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl)
+(cd build/fpga/legacy/bscan && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl -tclargs program)
 openocd -f tools/bscan/scan.cfg
-(cd build/m041 && vivado -mode batch -source ../../tools/bscan/hardware.tcl -tclargs program)
+(cd build/fpga/legacy/bscan && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl -tclargs program)
 ```
 
-确认两次下载都报告 JTAG DONE=1，中间扫描报告 PASS。目标文件 build/m041/probe.bit 不提交。仅用本测试位流执行 scan.cfg，后续 DTM 复用 USER2 时不能再用本协议。
+确认两次下载都报告 JTAG DONE=1，中间扫描报告 PASS。目标文件 build/fpga/legacy/bscan/probe.bit 不提交。仅用本测试位流执行 scan.cfg，后续 DTM 复用 USER2 时不能再用本协议。
 
 ## 协议与结果
 

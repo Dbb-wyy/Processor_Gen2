@@ -2,7 +2,8 @@
 import os
 import tempfile
 from pathlib import Path
-from .common import BUILD, CLOCKS, ISA, bench, boot_rom, firmware, py, run, verilate
+from .common import CLOCKS, ISA, bench, boot_rom, firmware, py, run, verilate
+from .paths import BOARD_FIRMWARE, FIRMWARE, SHELL, UART_LOADER, VERILATOR
 from ..boot.upload import packet
 
 APB = ("rtl/generated/soc_map_pkg.sv", "rtl/bus/lite_pkg.sv")
@@ -18,7 +19,7 @@ def copy_image(src, dst):
 
 
 def images(loader=False, legacy=False):
-    out = BUILD / ("legacy" if legacy else "m09" if loader else "m07")
+    out = UART_LOADER if loader else FIRMWARE / "tests" / ("legacy-uart" if legacy else "uart")
     if loader:
         rom = firmware(out, "boot", "software/boot/uart.c", isa=ISA)
         copy_image(rom / "image.mem", out / "loader.mem")
@@ -38,15 +39,15 @@ def images(loader=False, legacy=False):
 def acceptance_images():
     """Build the UART acceptance payloads without opening a device."""
     images(loader=True)
-    out = BUILD / "m12"
+    out = BOARD_FIRMWARE
     firmware(out / "clock", "app", "software/examples/clock_probe.c", isa=ISA)
-    firmware(BUILD / "m125", "app", "software/examples/serial_storage_board.c",
+    firmware(out / "storage", "app", "software/examples/serial_storage_board.c",
              "software/bsp/sd.c", "-DCLK_HZ=100000000", isa=ISA)
-    firmware(BUILD / "m125/eeprom", "app", "software/examples/serial_storage_board.c",
+    firmware(out / "storage-eeprom", "app", "software/examples/serial_storage_board.c",
              "software/bsp/sd.c", "-DCLK_HZ=100000000", "-DEEPROM_WRITE", isa=ISA)
-    firmware(BUILD / "m126", "app", "software/examples/dma_board.c",
+    firmware(out / "dma", "app", "software/examples/dma_board.c",
              "software/bsp/sd.c", "-DCLK_HZ=100000000", "-DSD_DMA", isa=ISA)
-    firmware(BUILD / "m126-extra", "app", "software/examples/dma_extra_board.c", isa=ISA)
+    firmware(out / "dma-extra", "app", "software/examples/dma_extra_board.c", isa=ISA)
     firmware(out / "io", "app", "software/examples/io_board.c", isa=ISA)
     firmware(out / "irq", "app", "software/examples/irq_smoke.c", "-DUART_IRQ", isa=ISA)
     firmware(out / "cpu", "app", "software/examples/cpu_selftest.c",
@@ -54,13 +55,24 @@ def acceptance_images():
 
 
 def uart(legacy=False):
-    bench(images(legacy=legacy), "uart_boot_tb", "verification/soc/uart_boot_tb.sv",
+    out = VERILATOR / ("legacy-uart" if legacy else "uart-boot")
+    source = images(legacy=legacy)
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("app.mem", "jump.mem"):
+        copy_image(source / name, out / name)
+    bench(out, "uart_boot_tb", "verification/soc/uart_boot_tb.sv",
           lists=["soc"], obj="sim", args=["+bubble"] if legacy else [])
+    return source
 
 
 def loader():
-    out = images(loader=True)
+    source = images(loader=True)
     py("tools/boot/frames.py")
+    out = VERILATOR / "loader"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("loader.mem", "hello.pkt", "return_rom.pkt", "bad_crc.pkt",
+                 "bad_length.pkt", "bad_entry.pkt"):
+        copy_image(source / name, out / name)
     exe = verilate(out, "loader_tb", "rtl/platform/davinci_loader.sv",
                    "verification/boot/loader_tb.sv", lists=["soc"])
     log = out / "sim.log"
@@ -77,8 +89,8 @@ def clock_tests(out, top, files="io_soc", flags=()):
 
 
 def irq():
-    for mode, name in enumerate(("m08irq", "uart_irq")):
-        out = BUILD / name
+    for mode, name in enumerate(("irq", "uart-irq")):
+        out = VERILATOR / name
         firmware(out, "jump")
         firmware(out, "app", "software/examples/irq_smoke.c",
                  *(["-DUART_IRQ"] if mode else []), isa=ISA)
@@ -88,12 +100,12 @@ def irq():
 def io_units(names=("basic", "serial", "dma")):
     py("tools/gen_soc.py", "--check")
     for name in names:
-        bench(BUILD / "io", name + "_tb", f"verification/peripherals/{name}_tb.sv",
+        bench(VERILATOR / "io", name + "_tb", f"verification/peripherals/{name}_tb.sv",
               lists=["fabric", "io"], obj=name)
 
 
 def io_soc(out=None):
-    out = out or Path(os.getenv("IO_OUT", BUILD / "io_soc")).resolve()
+    out = out or Path(os.getenv("IO_OUT", VERILATOR / "io-soc")).resolve()
     firmware(out, "jump")
     firmware(out, "app", "software/examples/io_smoke.c", isa=ISA)
     clock_tests(out, "io_soc_tb")
@@ -102,7 +114,7 @@ def io_soc(out=None):
 
 
 def sd():
-    out = BUILD / "sd"
+    out = VERILATOR / "sd"
     firmware(out, "jump")
     exe = verilate(out, "sd_tb", *CARD, lists=["io_soc"])
     for mode in ("poll", "dma"):
@@ -112,7 +124,7 @@ def sd():
 
 
 def flash():
-    out = BUILD / "flash"
+    out = VERILATOR / "flash"
     app = firmware(out, "app", "software/examples/hello.c", isa=ISA)
     (out / "flash.bin").write_bytes(packet((app / "image.bin").read_bytes()))
     exe = verilate(out, "flash_tb", FLASH_MODEL, "verification/soc/flash_tb.sv", lists=["io_soc"])
@@ -127,7 +139,7 @@ def flash():
 
 
 def shell_images():
-    out = BUILD / "sd-shell"
+    out = SHELL
     run("sh", "tools/software/fs_build.sh", env={"FS_OUT": str(out), "FS_HZ": "100000000", "FS_FLASH_SLOT": ""})
     app = firmware(out / "app", "app", "software/examples/hello.c", "-DSHELL_RETURN", isa=ISA)
     for name, image in (("BOOT.BIN", out / "shell" / ISA / "app"), ("APP.BIN", app)):
@@ -136,7 +148,7 @@ def shell_images():
 
 
 def fs():
-    out = BUILD / "fs"
+    out = VERILATOR / "fs"
     run("sh", "tools/software/fs_build.sh",
         env={"FS_OUT": str(out), "FS_HZ": "50000000", "FS_FLASH_SLOT": "0x400000u"})
     firmware(out, "jump")
@@ -162,7 +174,7 @@ def fs():
 
 def mixed_boot():
     """Run the 100 MHz DEBUG=1 boot policy against both SPI models."""
-    out = BUILD / "fs-mixed"
+    out = VERILATOR / "fs-mixed"
     boot_rom(out, flash=True)
     for source in ("sd", "flash", "uart"):
         app = firmware(out / source, "app", "verification/soc/mixed_boot.c",
@@ -186,7 +198,7 @@ def mixed_boot():
 
 
 def rtos():
-    out = BUILD / "rtos"
+    out = VERILATOR / "rtos"
     kernel = Path(os.environ["FREERTOS_KERNEL"])
     firmware(out, "jump")
     firmware(out, "app", "software/rtos/port.c", "software/rtos/context.S",

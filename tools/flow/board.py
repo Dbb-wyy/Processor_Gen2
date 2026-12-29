@@ -8,7 +8,8 @@ from tempfile import mkdtemp
 from time import monotonic
 
 from . import terminal
-from .common import BUILD, ROOT, ISA, firmware
+from .common import ROOT, ISA, firmware
+from .paths import ACCEPTANCE, BOARD_FIRMWARE
 from ..boot import jtag
 from ..boot.upload import packet
 
@@ -77,7 +78,7 @@ class Board:
         self.seconds = int(os.getenv("BOARD_TIMEOUT") or "8")
         if not 1 <= self.seconds <= 60:
             raise ValueError("BOARD_TIMEOUT must be between 1 and 60 seconds")
-        base = BUILD / purpose
+        base = ACCEPTANCE / purpose
         base.mkdir(parents=True, exist_ok=True)
         self.path = Path(mkdtemp(prefix="run-", dir=base))
         self.results = []
@@ -152,7 +153,7 @@ class Board:
             uart.expect(b"GEN2 FLASH BOOT PASS\r\n")
 
     def ram(self):
-        app = firmware(self.path / "fw", "app", "software/examples/hello.c", isa=ISA)
+        app = firmware(BOARD_FIRMWARE / "reset-ram", "app", "software/examples/hello.c", isa=ISA)
         frame = packet((app / "image.bin").read_bytes())
         cfg = jtag.ram_script(self.path, frame)
         commands = ["gen2_require_reset", "source config/openocd/ram-access.cfg", f"source {cfg}"]

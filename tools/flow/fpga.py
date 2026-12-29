@@ -1,7 +1,9 @@
 """Vivado batch builds, without USB access."""
 import os
 import random
-from .common import BUILD, ROOT, boot_rom, py, run
+import shutil
+from .common import ROOT, boot_rom, py, run
+from .paths import FPGA, REPORTS, board_directory
 
 
 def vivado(out, script, *args):
@@ -20,31 +22,36 @@ def modes():
 def board(stage):
     py("tools/check_jtag.py")
     for mode in modes():
-        out = BUILD / "m11" / ("board" + mode)
+        out = board_directory(mode)
+        summaries = {name: REPORTS / name / (out.name + ".rpt")
+                     for name in ("timing", "utilization")}
+        for summary in summaries.values():
+            summary.unlink(missing_ok=True)
         boot_rom(out, flash=mode == "1")
         vivado(out, "tools/board/impl.tcl", mode, stage)
         if stage != "synth":
             py("tools/board/check_reports.py", out, mode)
+            for name, summary in summaries.items():
+                summary.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(out / (name + ".rpt"), summary)
         if stage == "bitstream":
             vivado(out, "tools/board/bitstream.tcl")
 
 
 def ooc(kind):
-    scripts = {"fabric": ("m05_shell", "bus/fabric_ooc"),
-               "memory": ("m05", "memory/synth"), "mul": ("mul_ooc", "ex/mul_probe")}
+    scripts = {"fabric": "bus/fabric_ooc", "memory": "memory/synth", "mul": "ex/mul_probe"}
     args = []
     if kind == "system":
-        variants = dict(rv32i="m06_opt", rv32im="m08_shell", rv32imc="m08c_shell",
-                        rv32imc_queue="m08q_shell", io_soc="io_shell", debug_soc="debug_shell",
-                        irq_soc="m08irq_shell", machine="m08s_shell")
+        variants = ("rv32i", "rv32im", "rv32imc", "rv32imc_queue", "io_soc", "debug_soc",
+                    "irq_soc", "machine")
         variant = os.getenv("ISA", "rv32i")
         if variant not in variants:
             raise ValueError("ISA must be one of " + ", ".join(variants))
-        folder, script = variants[variant], "core/system_ooc"
+        folder, script = f"system/{variant}", "core/system_ooc"
         args.append(variant)
     else:
-        folder, script = scripts[kind]
-    out = BUILD / folder
+        folder, script = kind, scripts[kind]
+    out = FPGA / "ooc" / folder
     out.mkdir(parents=True, exist_ok=True)
     if kind != "mul":
         rng = random.Random(35)
@@ -57,12 +64,16 @@ def ooc(kind):
 def legacy(kind):
     from . import soc
     py("tools/check_jtag.py")
+    out = FPGA / "legacy" / kind
+    out.mkdir(parents=True, exist_ok=True)
     if kind == "soc":
-        soc.uart()
+        source = soc.uart()
+        for name in ("app.mem", "jump.mem"):
+            soc.copy_image(source / name, out / name)
     elif kind == "boot":
-        soc.images(loader=True)
-    folder = {"bscan": "m041", "dtm": "m043", "soc": "m07", "boot": "m09"}[kind]
-    vivado(BUILD / folder, f"tools/{kind}/build.tcl")
+        source = soc.images(loader=True)
+        soc.copy_image(source / "loader.mem", out / "loader.mem")
+    vivado(out, f"tools/{kind}/build.tcl")
 
 
 def check_bitstream_freshness(out, mode):
@@ -96,7 +107,7 @@ def program():
     if len(selected) != 1:
         raise ValueError("select exactly one bitstream with DEBUG=0 or DEBUG=1")
     mode = selected[0]
-    out = BUILD / "m11" / ("board" + mode)
+    out = board_directory(mode)
     py("tools/check_jtag.py")
     py("tools/board/check_reports.py", out, mode)
     check_bitstream_freshness(out, mode)

@@ -42,7 +42,7 @@ class BoardChecks(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.out = Path(tmp.name)
-        for setting in (patch.object(board, "BUILD", self.out),
+        for setting in (patch.object(board, "ACCEPTANCE", self.out),
                         patch.object(jtag, "adapters", side_effect=AssertionError("no USB discovery")),
                         patch.object(board.terminal, "_pyserial", side_effect=AssertionError("no serial access")),
                         patch.dict("os.environ", {"BOARD_TIMEOUT": "1", "BOARD_TRUST": ""}),

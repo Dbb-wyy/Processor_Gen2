@@ -10,6 +10,7 @@ from unittest.mock import patch
 from tools.boot import jtag
 from tools.boot.upload import BASE, LIMIT, packet
 from tools.flow import cli, workbench as host
+from tools.flow import paths
 
 
 class Workbench(unittest.TestCase):
@@ -75,16 +76,31 @@ class Workbench(unittest.TestCase):
 
     def test_shell_target_only(self):
         from tools.flow import soc
-        path = self.image.parent/"sd-shell"
+        path = self.image.parent/"shell"
         path.mkdir()
         (path/"BOOT.BIN").write_bytes(self.frame)
-        with patch.object(host, "BUILD", path.parent), patch.object(soc, "shell_images") as build, \
+        with patch.object(host, "SHELL", path), patch.object(soc, "shell_images") as build, \
                 patch.object(host.jtag_sd, "install") as sd:
             with patch.dict(os.environ, IMAGE=str(self.image)), self.assertRaises(ValueError):
                 host.flash_shell()
             build.assert_not_called()
             host.flash_shell()
             sd.assert_called_once_with(self.frame, shell=True)
+
+    def test_application_outputs_are_isolated_by_isa(self):
+        root = self.image.parent
+        firmware = root / "firmware"
+        with patch.multiple(host, ROOT=root, LOGS=root / "logs"), \
+                patch.object(paths, "FIRMWARE", firmware), patch.dict(os.environ, APP="hello"):
+            for isa, relative in ((paths.ISA, "apps/hello"), ("rv32i", "apps/rv32i/hello")):
+                with self.subTest(isa=isa), patch.dict(os.environ, ISA=isa):
+                    out = firmware / relative
+                    out.mkdir(parents=True)
+                    (out / "image.bin").write_bytes(self.frame[16:])
+                    with patch.object(host, "run") as compile_app:
+                        self.assertEqual(host.build(), out)
+                        self.assertEqual((out / "APP.BIN").read_bytes(), packet(self.frame[16:]))
+                        self.assertEqual(compile_app.call_args.kwargs["log"], root / "logs/app-build.log")
 
     def test_all_host_targets_excluded_from_suites(self):
         for name in cli.HOST:

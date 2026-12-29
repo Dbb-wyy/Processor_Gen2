@@ -1,8 +1,9 @@
 """Produce valid frames and negative test vectors for the RTL testbench."""
 import struct
-from upload import packet,BASE,LIMIT,ROOT
+from upload import packet,BASE,LIMIT
+from tools.flow.paths import UART_LOADER
 
-out=ROOT/'build/m09'
+out=UART_LOADER
 for name in ('hello','return_rom'):
     data=(out/(name+'.bin')).read_bytes()
     (out/(name+'.pkt')).write_bytes(packet(data))

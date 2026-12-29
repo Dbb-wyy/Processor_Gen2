@@ -74,7 +74,7 @@ The debug build has 33 ps of setup margin. Recheck timing after changing RTL, co
 
 ## Reproduce the full build
 
-Use GNU Make from the repository root. Run `make help` for common commands or `make list` for individual targets. The root Vivado project is the initial scaffold. Generated files go under `build/`.
+Use GNU Make from the repository root. Run `make help` for common commands or `make list` for individual targets. The root Vivado project is the initial scaffold. Rebuildable files go under `build/`. Local releases and acceptance records live in `artifacts/`, hardware backups in `backups/`. Use `make size` to inspect disk usage and `make clean` to clear caches and temporary files. Only `make distclean` removes the entire build tree.
 
 For the full regression, install OpenOCD with `remote_bitbang`, `gdb-multiarch`, and `mkfs.fat`. Load the Vivado environment for XSim and FPGA implementation. The build also uses two external source trees that are not bundled here. Set these variables to match your installation.
 
@@ -89,7 +89,7 @@ make impl DEBUG=both    # Implement both debug configurations and check reports
 
 These commands run without a board and do not program the FPGA or Flash. See the [dependency notes](docs/verification/m10-offline.md) and [timing and CDC checks](docs/verification/m11-simulation.md) for details. Most design notes are in Chinese.
 
-For a focused run, try `make test-dma`, `make test-dual`, or `make test-soc`. Use `make bit DEBUG=0` to generate the non-debug bitstream locally. Find per-target JSON results in `build/reports/` and the [command guide and migration table](tools/README.md) under tools.
+For a focused run, try `make test-dma`, `make test-dual`, or `make test-soc`. Use `make bit DEBUG=0` to generate the non-debug bitstream locally. Find per-target JSON results in `build/reports/regression/` and the [command guide and migration table](tools/README.md) under tools.
 
 ## Working with the source
 

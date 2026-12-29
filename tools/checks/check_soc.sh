@@ -2,7 +2,9 @@
 set -eu
 cd "$(dirname "$0")/../.."
 python3 tools/gen_soc.py --check
-tmp=$(mktemp -d)
+temp_root=$(python3 -m tools.flow.paths tmp)
+mkdir -p "$temp_root"
+tmp=$(mktemp -d "$temp_root/map-XXXXXXXX")
 trap 'rm -f "$tmp/soc_map_check.sv" "$tmp/probe.o"; rmdir "$tmp"' EXIT
 cat > "$tmp/soc_map_check.sv" <<'SV'
 module soc_map_check(output logic [31:0] addr);

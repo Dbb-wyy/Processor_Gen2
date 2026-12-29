@@ -6,7 +6,8 @@ import sys
 import tempfile
 
 from . import terminal
-from .common import ROOT, BUILD, ISA, run
+from .common import ROOT, ISA, run
+from .paths import LOGS, SHELL, app_directory
 from ..boot import jtag, jtag_sd
 from ..boot.upload import packet
 
@@ -86,11 +87,11 @@ def build():
         raise ValueError("build requires a source APP, not IMAGE")
     name = app_name()
     isa = os.getenv("ISA", ISA)
-    out = BUILD/"firmware"/isa/name
+    out = app_directory(name, isa)
     print(f"Building {name} ({isa})", flush=True)
     run(sys.executable, "tools/software/firmware.py", "app", EXAMPLES/f"{name}.c",
         *COMPANIONS.get(name, []), "--app-name", name, "--isa", isa,
-        log=None if os.getenv("V") == "1" else BUILD/"app-build.log")
+        log=None if os.getenv("V") == "1" else LOGS/"app-build.log")
     image = out/"APP.BIN"
     image.write_bytes(packet((out/"image.bin").read_bytes()))
     print(f"{image.relative_to(ROOT)} ({image.stat().st_size} bytes)", flush=True)
@@ -137,7 +138,7 @@ def flash_shell():
         raise ValueError("flash-shell only installs the project BOOT.BIN. Omit APP, IMAGE and RUN.")
     shell_images()
     print("Installing SD /BOOT.BIN only", flush=True)
-    jtag_sd.install(jtag_sd.frame_for(BUILD/"sd-shell/BOOT.BIN"), shell=True)
+    jtag_sd.install(jtag_sd.frame_for(SHELL/"BOOT.BIN"), shell=True)
 
 
 def upload():

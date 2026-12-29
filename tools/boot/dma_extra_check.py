@@ -5,7 +5,8 @@ import serial
 from serial.tools.list_ports import comports
 
 from dma_check import expect
-from upload import ROOT, packet, upload
+from upload import packet, upload
+from tools.flow.paths import BOARD_FIRMWARE, ISA
 
 
 def main():
@@ -16,7 +17,7 @@ def main():
              if (p.vid, p.pid) in {(0x1a86, 0x7523), (0x1a86, 0x5523)}]
     if args.port is None and len(ports) != 1:
         parser.error(f"choose --port, CH340 candidates {ports}")
-    path = ROOT / "build/m126-extra/rv32imc_zicsr_zifencei/app/image.bin"
+    path = BOARD_FIRMWARE / "dma-extra" / ISA / "app/image.bin"
     with serial.Serial(args.port or ports[0], 115200, timeout=4, write_timeout=5, exclusive=True) as port:
         upload(port, packet(path.read_bytes()))
         expect(port, b"I2C DMA PASS")

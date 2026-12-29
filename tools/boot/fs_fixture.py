@@ -3,7 +3,8 @@ import argparse
 import os
 import stat
 import struct
-from upload import packet, ROOT
+from upload import packet
+from tools.flow.paths import ISA, VERILATOR
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("kind", choices=("good", "bad", "shell", "shell_input"))
@@ -11,14 +12,14 @@ parser.add_argument("--mixed", action="store_true", help="populate the 100 MHz m
 args = parser.parse_args()
 if args.mixed and args.kind not in ("good", "bad"):
     parser.error("--mixed requires a good or bad fixture")
-out = ROOT/"build"/("fs-mixed" if args.mixed else "fs")
+out = VERILATOR / ("fs-mixed" if args.mixed else "fs")
 card = out/"card.img"
 if out.resolve() != out or card.is_symlink() or not card.is_file():
     parser.error("expected a generated regular card.img under build")
 
 
 def image(name):
-    return bytearray(packet((out/name/"rv32imc_zicsr_zifencei/app/image.bin").read_bytes()))
+    return bytearray(packet((out / name / ISA / "app/image.bin").read_bytes()))
 
 
 kind = args.kind

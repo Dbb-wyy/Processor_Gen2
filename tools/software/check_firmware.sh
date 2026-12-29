@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-tmp=$(mktemp -d)
+temp_root=$(python3 -m tools.flow.paths tmp)
+mkdir -p "$temp_root"
+tmp=$(mktemp -d "$temp_root/firmware-XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cc -std=c11 -Wall -Wextra -Werror -fno-builtin software/runtime/memory.c verification/software/memory_test.c -o "$tmp/test"
 "$tmp/test"

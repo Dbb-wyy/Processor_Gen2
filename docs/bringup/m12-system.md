@@ -31,7 +31,7 @@ EEPROM 补测使用 [存储验收脚本](../../tools/boot/storage_check.py) 的 
 
 ## M12.10 配置 Flash 与独立启动
 
-读出 N25Q128 的 JEDEC ID 为 20 BA 18。Vivado 2025.2.1 配置内存表将 3.3 V N25Q128 映射到 mt25ql128-spi-x1_x2_x4。通过 Vivado 的临时 SRAM 读取桥，以 15 MHz JTAG 完整读取两次，各 16,777,216 字节，cmp 比对一致。应用槽原先整块为空。原件备份保存在 build/m1210/original-a.bin 和 original-b.bin，SHA-256 为 `1473cf83d23ad5cbd7223e1b3f577ec86bad62bccbe6d3e2a3914befe9aa3836`。首次 1 MHz 读取因耗时切换频率，部分文件仅供诊断。
+读出 N25Q128 的 JEDEC ID 为 20 BA 18。Vivado 2025.2.1 配置内存表将 3.3 V N25Q128 映射到 mt25ql128-spi-x1_x2_x4。通过 Vivado 的临时 SRAM 读取桥，以 15 MHz JTAG 完整读取两次，各 16,777,216 字节，cmp 比对一致。应用槽原先整块为空。原件备份保存在 backups/davinci-lite/flash/2026-12-26/M12.10/original-a.bin 和 original-b.bin，SHA-256 为 `1473cf83d23ad5cbd7223e1b3f577ec86bad62bccbe6d3e2a3914befe9aa3836`。首次 1 MHz 读取因耗时切换频率，部分文件仅供诊断。
 
 配置镜像覆盖 0x000000–0x21728B，测试应用包使用 0x400000–0x40015B。Boot ROM 按 SD、Flash、UART 顺序尝试，应用只用单线 03 读。复现时用 [文件系统固件构建脚本](../../tools/software/fs_build.sh)，设定 FS_HZ=100000000、FS_FLASH_SLOT=0x400000u 和独立的 FS_OUT。使用生成的 ROM 实现普通版板级位流，再执行报告检查。测试应用由 [flash_probe.c](../../software/examples/flash_probe.c) 编译，包使用 G2U1。使用 Vivado write_cfgmem 生成 SPIx1、16 MiB MCS，配置数据放地址 0，G2U1 应用包放 0x400000。复现构建的 ROM 和应用与验收镜像逐字节一致。
 
@@ -45,6 +45,6 @@ EEPROM 补测使用 [存储验收脚本](../../tools/boot/storage_check.py) 的 
 
 ## Shell 输入回显与返回
 
-运行 `make build-shell` 后，把 build/sd-shell 下的 BOOT.BIN 和 APP.BIN 配套复制到 GEN2 卡根目录。BOOT.BIN 提供输入回显，支持退格及 CR、LF、CRLF。串口终端使用 115200 8N1，并关闭本地回显，避免输入显示两遍。
+运行 `make build-shell` 后，把 build/firmware/shell 下的 BOOT.BIN 和 APP.BIN 配套复制到 GEN2 卡根目录。BOOT.BIN 提供输入回显，支持退格及 CR、LF、CRLF。串口终端使用 115200 8N1，并关闭本地回显，避免输入显示两遍。
 
 在 rv> 提示符输入 boot，测试应用会持续输出 C 程序的验收结果。按 Ctrl+C 后，测试应用发送 ^C 并触发软件复位，Boot ROM 重新加载 BOOT.BIN。此操作要求 GEN2 卡保持插入。自定义 APP.BIN 需要实现自己的退出处理。兼容旧板级镜像的普通 hello 构建保留原行为。

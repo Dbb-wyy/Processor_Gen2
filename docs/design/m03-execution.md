@@ -21,5 +21,5 @@
 ## 独立验证
 
 - `make test-mul` 用 Verilator 对[乘法样例](../../verification/ex/mul_probe.sv)逐拍比较无符号积加符号修正的独立参考值。四种符号组合 × 7² 边界及固定种子 10000 个随机向量，10196 个均通过。
-- `make ooc-mul` 在 build/mul_ooc 下用 Vivado 2025.2.1 对 xc7a35tfgg484-2 独立综合，观察到 4/90 DSP48E1、49 LUT、98 FF。仅使用积的低 64 位，综合裁去多余位。未包含发射、暂停、冲刷和选半控制，未测频率。
+- `make ooc-mul` 在 build/fpga/ooc/mul 下用 Vivado 2025.2.1 对 xc7a35tfgg484-2 独立综合，观察到 4/90 DSP48E1、49 LUT、98 FF。仅使用积的低 64 位，综合裁去多余位。未包含发射、暂停、冲刷和选半控制，未测频率。
 - M06 验收移位 0/31、符号边界、分支正负极限与 JALR 别名。M08 对所有 M 指令比对参考模型，随机插入结果反压、冲刷和复位，检查一次发射、至多一次退休。依据 [RISC-V M 2.0](https://docs.riscv.org/reference/isa/v20260120/unpriv/m-st-ext.html)。

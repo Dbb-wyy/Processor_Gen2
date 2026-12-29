@@ -4,16 +4,20 @@ import os
 import re
 from pathlib import Path
 import subprocess
+import sys
 import yaml
 
-root = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.flow.paths import FIRMWARE, ROOT as root, app_directory
+
 rt = root / "software/runtime"
 parser = argparse.ArgumentParser()
 parser.add_argument("mode", choices=("boot", "app", "jump"))
 parser.add_argument("sources", nargs="*", type=Path)
 parser.add_argument("--isa", choices=("rv32i","rv32im","rv32imc","rv32imc_zicsr_zifencei"), default="rv32i")
 parser.add_argument("--app-name")
-parser.add_argument("--output", type=Path, default=root/"build"/"firmware")
+parser.add_argument("--output", type=Path)
 parser.add_argument("-D", action="append", default=[], dest="defines")
 parser.add_argument("-I", action="append", default=[], type=Path, dest="includes")
 args = parser.parse_args()
@@ -22,7 +26,13 @@ boot = args.mode != "app"
 code, data = ("BOOT_ROM","BOOT_RAM") if boot else ("MAIN_RAM","MAIN_RAM")
 if args.app_name is not None and (args.mode != "app" or not re.fullmatch(r"[A-Za-z0-9_]+", args.app_name)):
     parser.error("--app-name requires an app and a simple name")
-out = args.output.resolve()/args.isa/(args.app_name or args.mode)
+if args.output is not None:
+    out = args.output.resolve() / args.isa / (args.app_name or args.mode)
+elif args.app_name is not None:
+    out = app_directory(args.app_name, args.isa)
+else:
+    group = FIRMWARE / ("boot" if boot else "tests")
+    out = group / args.isa / args.mode
 out.mkdir(parents=True,exist_ok=True)
 lines = ["MEMORY {"]
 for name in dict.fromkeys((code,data)):

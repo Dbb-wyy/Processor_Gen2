@@ -34,3 +34,7 @@ __pycache__/
 
 # Per-checkout application selection and terminal preferences
 /.gen2.local
+
+# Local release evidence and irreplaceable hardware readbacks
+/artifacts/
+/backups/

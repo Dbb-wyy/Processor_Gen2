@@ -3,10 +3,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from .paths import BUILD, ISA, ROOT
 
-ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT / "build"
-ISA = "rv32imc_zicsr_zifencei"
 CLOCKS = (50000000, 100000000)
 JOBS = os.getenv("JOBS", "3")
 
@@ -17,6 +15,7 @@ def run(*args, cwd=ROOT, log=None, env=None):
         subprocess.run(args, **kwargs)
         return
     log = Path(log)
+    log.parent.mkdir(parents=True, exist_ok=True)
     try:
         with log.open("w") as stream:
             subprocess.run(args, stdout=stream, stderr=subprocess.STDOUT, **kwargs)

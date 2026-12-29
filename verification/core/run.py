@@ -7,14 +7,16 @@ import shutil
 import subprocess
 from reference import check, BASE
 
-root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.flow.paths import ISA, VERILATOR
+
 mode = sys.argv[1] if len(sys.argv)>1 else 'rv32i'
 sys_en=mode=='machine'
-isa = 'rv32imc_zicsr_zifencei' if sys_en else mode.removesuffix('_queue')
+isa = ISA if sys_en else mode.removesuffix('_queue')
 m_en = isa!='rv32i'
 c_en = isa.startswith('rv32imc')
-out = root/'build'/dict(machine='m08s',rv32i='m06',rv32im='m08',rv32imc='m08c',rv32imc_queue='m08q')[mode]
-expansions=(root/'build/m08c/ref.bin').read_bytes() if c_en else None
+out = VERILATOR / 'core' / mode
+expansions=(VERILATOR / 'rvc/ref.bin').read_bytes() if c_en else None
 images = out/'rv32i'
 cross = os.getenv('CROSS_COMPILE','riscv64-unknown-elf-')
 exe = out/'obj/Vcore_tb'

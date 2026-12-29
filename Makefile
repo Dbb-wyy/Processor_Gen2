@@ -10,7 +10,7 @@ TASKS := test-tools test test-base test-offline test-soc test-cores test-core te
  sim-bscan build-shell images-m12 images-boot images-soc fs-images check-jtag generate \
  apps select status build run monitor dev debug upload flash-sd flash-shell reset test-board \
  ooc-memory ooc-fabric ooc-mul ooc-system synth impl bit build-soc build-boot \
- build-bscan build-dtm doctor clean program
+ build-bscan build-dtm doctor clean distclean size archive program
 .PHONY: overview help list $(TASKS)
 overview:
 	@echo "Processor_gen2  |  make apps  |  make select APP=interactive"
@@ -26,7 +26,7 @@ help: overview
 	@echo "SD writes     flash-sd [RUN=1] replaces APP.BIN | flash-shell replaces BOOT.BIN"
 	@echo "FPGA          synth | impl | bit [DEBUG=1] | program [DEBUG=1] (FPGA SRAM)"
 	@echo "Offline       doctor | build-shell | test-tools | test-core | test-soc | test"
-	@echo "Maintenance   clean | generate | see tools/README.md"
+	@echo "Maintenance   size | clean | distclean | archive [VERSION=name] | generate | see tools/README.md"
 list:
 	@printf '%s\n' $(sort $(TASKS))
 $(TASKS):

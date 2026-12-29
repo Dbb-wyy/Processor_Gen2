@@ -28,18 +28,18 @@ make build-boot
 
 - RX 单元覆盖短毛刺、位周期偏差、16 字节满、溢出、帧错误、空读、清错与 IRQ。
 - 顶层逐位仿真检查错误帧不进入主 RAM 执行，A 打印单字节后软件跳回 ROM，B 打印串口循环，最后按键复位后再次加载 A。软件回跳只适用于该示例，不提供通用的外设或中断状态清理。
-- 位流生成保留默认 DRC 规则。三拍乘法器使用 4 个 DSP48E1，MREG 和 PREG 没有全部启用。只接受已复核的 DPOP-1、DPOP-2 性能建议，其余 DRC 或负时序余量均中止生成。检查 build/m09 下的 pins、timing、drc、cdc 报告后，确认允许替换当前 SRAM 配置再执行以下命令。
+- 位流生成保留默认 DRC 规则。三拍乘法器使用 4 个 DSP48E1，MREG 和 PREG 没有全部启用。只接受已复核的 DPOP-1、DPOP-2 性能建议，其余 DRC 或负时序余量均中止生成。检查 build/fpga/legacy/boot 下的 pins、timing、drc、cdc 报告后，确认允许替换当前 SRAM 配置再执行以下命令。
 
 ```sh
-(cd build/m09 && vivado -mode batch -source ../../tools/bscan/hardware.tcl -tclargs loader)
+(cd build/fpga/legacy/boot && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl -tclargs loader)
 python3 tools/boot/board_check.py
 ```
 
 board_check.py 检查越界、错误入口、损坏和超时，再连续发送两份应用，结束时 B 在运行。复下载验收使用同一个 loader.bit，重新识别 XC7A35T 并检查 DONE。独立使用时，按键复位回到 ROM，运行以下命令。A 结束后自动回到 ROM，可以直接发送 B。
 
 ```sh
-python3 tools/boot/upload.py build/m09/return_rom.bin --expect A
-python3 tools/boot/upload.py build/m09/hello.bin --expect 'GEN2 RV32I C PASS 43'
+python3 tools/boot/upload.py build/firmware/boot/uart-loader/return_rom.bin --expect A
+python3 tools/boot/upload.py build/firmware/boot/uart-loader/hello.bin --expect 'GEN2 RV32I C PASS 43'
 ```
 
 输出文本沿用兼容示例，M09 的两份应用实际都采用 rv32imc_zicsr_zifencei 和 ILP32。默认发现唯一 CH340，也可指定 --port。常规应用运行期间并没有后台下载服务，重新下载需先复位或由应用主动返回。
@@ -47,6 +47,6 @@ python3 tools/boot/upload.py build/m09/hello.bin --expect 'GEN2 RV32I C PASS 43'
 ## 2026-12-20 实板记录
 
 - Vivado 2025.2.1，XC7A35T-FGG484-2，50 MHz 直连。布线后 WNS +0.976 ns，WHS +0.036 ns。3,058 LUT、1,831 FF、37 BRAM36 等效、4 DSP48E1。CDC 报告仅有按键复位与 RX 两项同步器信息。DRC 保留 2 条 DPOP-1、4 条 DPOP-2 警告，无其他项。此次结果不代表 100 MHz 板级验收。
-- Vivado 经原生 JTAG 下载 build/m09/loader.bit，两次均识别到唯一 xc7a35t_0，TCK 1 MHz，DONE=1。未写配置 Flash。此次位流 SHA-256 为 `96431318acf14c35f56e2c8f75f2701ec9b576e5f875907da692dfb0ba8f6848`。
+- Vivado 经原生 JTAG 下载 build/fpga/legacy/boot/loader.bit，两次均识别到唯一 xc7a35t_0，TCK 1 MHz，DONE=1。未写配置 Flash。此次位流 SHA-256 为 `96431318acf14c35f56e2c8f75f2701ec9b576e5f875907da692dfb0ba8f6848`。
 - 第一次下载后，/dev/ttyUSB0 上的长度越界、非法入口、错误 CRC 和半包超时均返回 E。连续加载 A（276 字节）与 B（416 字节），A 返回单字符，B 三行逐字节匹配。期间没有重生成或更换位流。
 - 第二次下载同一位流后，独立工具再次上传 A，收到 K 与 A。暂停时应用已经跳回 ROM，串口与 Vivado 均已释放。按键热复位后重载仅做了仿真，实板验证的是 JTAG 复下载后重载。断电后需重新配置 FPGA，不能假定 Flash 中有本项目的位流。

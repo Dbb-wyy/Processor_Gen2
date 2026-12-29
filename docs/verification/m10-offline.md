@@ -38,8 +38,8 @@ make ooc-system ISA=debug_soc
 - [地址表](../memory-map.md)及 C、SV 常量由 config/soc.yaml 生成。APB 寄存器按 32 位对齐访问。GPIO 双级同步，未做按键消抖。两个通用定时器的周期为 (PSC+1) × (TOP+1) 个系统时钟。覆盖标志与新事件同拍时保留新事件。
 - DMA 从 CH0 起每通道步长 32 字节。偶数接收，奇数发送，按 UART、SPI、I²C、扩展排列。单测启用全部八通道，当前 SoC 未接扩展，CH6/7 禁止启动。先写 BASE、LEN 再写 CTRL。长度单位为传输次数。外设只取低字节，宽访问接收补零，发送截低位。完成以 RAM 响应或外设接收为准，TX 物理发送结束要另看外设状态。活动时禁止 CPU 读写对应数据口，停止写等待当前事务排空。软件独占缓冲并禁止覆盖正在执行的代码。
 - SPI 为主机模式 0，片选独立于字节传输，读卡时自动填充 FF，写卡时丢弃数据阶段的 RX。I²C 为单主机，输出 1 表示拉低，需外接开漏缓冲和上拉。按字节发 CMD，支持重复 START、应答、时钟拉伸和超时释放。I²C 的 DMA 只搬运数据，命令仍由 CPU 发起。单测验证了 I²C 引脚协议，尚未验证真实 EEPROM。
-- M09 实板后续可上传 build/uart_irq/rv32imc_zicsr_zifencei/app/image.bin，等 READY 后只发一个 ASCII U，预期 IRQ PASS。旧 ID 32 版本仍用于回归。
-- SDHC 模型使用 512 字节块、块寻址、短文件名。FAT32 测试镜像仅在 build/fs 下创建，模型加载前 4 MiB 并检查地址。verification/software/sd_smoke.c 会写 LBA 123，仅限仿真。未覆盖真实掉电、卡片兼容性、数据 CRC16 和写入中途拔卡。
+- M09 实板后续可上传 build/sim/verilator/uart-irq/rv32imc_zicsr_zifencei/app/image.bin，等 READY 后只发一个 ASCII U，预期 IRQ PASS。旧 ID 32 版本仍用于回归。
+- SDHC 模型使用 512 字节块、块寻址、短文件名。FAT32 测试镜像仅在 build/sim/verilator/fs 下创建，模型加载前 4 MiB 并检查地址。verification/software/sd_smoke.c 会写 LBA 123，仅限仿真。未覆盖真实掉电、卡片兼容性、数据 CRC16 和写入中途拔卡。
 - SD 和 Flash 复用 G2U1 镜像格式，包含魔数、长度、入口偏移、CRC32 和二进制正文。CRC32 检查传输完整性，只运行可信镜像。SD ROM 约 5.7 KiB，启动 RAM 静态数据约 1.1 KiB，预留 1 KiB 栈。Shell 固件约 18 KiB 代码、11 KiB 静态数据及 BSS。不同构建以脚本 size 输出和链接断言为准。
 - Shell 通过 UART 接收 LF 或 CRLF 结尾命令。put hello 覆盖 NOTE.TXT，get 读回，boot 检查 APP.BIN 存在后关闭文件并请求软件复位。ROM 消费一次 BOOTSEL 后清零，完整校验失败转 UART。文件服务任务独占 FatFs，每次操作重挂载。当前没有长文件名、实时时钟或自动日志管理。
 - FreeRTOS 只用静态分配，1 kHz tick，非嵌套中断。同步 ECALL 才推进 mepc 四字节，异步中断原址恢复。测试中 RX 和 worker 两个 2048 字节任务栈的最小剩余分别为 1784 和 1912 字节。中断栈使用链接器保留的系统栈。以上为约 32 ms 的短测，不能推及长时间压力、Shell 或中断栈余量。
@@ -51,7 +51,7 @@ make ooc-system ISA=debug_soc
 
 | 构建 | WNS | WHS | 报告目录 |
 |---|---:|---:|---|
-| io_soc | +0.099 ns | +0.070 ns | build/io_shell |
-| debug_soc | +0.002 ns | +0.070 ns | build/debug_shell |
+| io_soc | +0.099 ns | +0.070 ns | build/fpga/ooc/system/io_soc |
+| debug_soc | +0.002 ns | +0.070 ns | build/fpga/ooc/system/debug_soc |
 
 两份 system_timing.rpt 均为 10 ns 时钟下的 OOC 结果。调试版包含 DMI 端口和 DM，未含板级 TAP、MMCM、引脚延迟和 CDC 约束。2 ps 余量很小，完整板级实现需重新检查。下一轮先复跑最终 RTL 的全套回归和仿真 GDB，再处理板级时序。当前未进行上板操作。

@@ -3,7 +3,8 @@ import argparse
 import time
 import serial
 from serial.tools.list_ports import comports
-from upload import ROOT, packet, upload
+from upload import packet, upload
+from tools.flow.paths import BOARD_FIRMWARE, ISA, UART_LOADER
 
 def expect(port, data):
     got = port.read(len(data))
@@ -18,8 +19,8 @@ def main():
     ports = [p.device for p in comports() if p.vid == 0x1a86 and p.pid in (0x7523, 0x5523)]
     if args.port is None and len(ports) != 1:
         parser.error(f"choose --port, CH340 candidates {ports}")
-    out = ROOT / "build/m12" / args.test.removesuffix("-reset") / "rv32imc_zicsr_zifencei/app"
-    path = ROOT / "build/m09/hello.bin" if args.test == "stream" else out / "image.bin"
+    out = BOARD_FIRMWARE / args.test.removesuffix("-reset") / ISA / "app"
+    path = UART_LOADER / "hello.bin" if args.test == "stream" else out / "image.bin"
     frame = packet(path.read_bytes())
     with serial.Serial(args.port or ports[0], 115200, timeout=3, write_timeout=15, exclusive=True) as port:
         time.sleep(0.15)

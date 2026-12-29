@@ -15,9 +15,10 @@ if __package__:
 else:
     import jtag
     from upload import BASE, LIMIT, ROOT, packet
+from tools.flow.paths import DEBUG, ISA, TMP
 
 PREFIX = os.getenv("CROSS_COMPILE", "riscv64-unknown-elf-")
-OUT = ROOT / "build/jtag-sd"
+OUT = DEBUG / "jtag-sd"
 BLOCK = 16384
 
 
@@ -40,7 +41,8 @@ def frame_for(path):
         ranges = [(int(a,16), int(n,16)) for n,a in sections if int(n,16)]
         if not ranges or min(a for a,n in ranges) != BASE or any(a+n > BASE+LIMIT for a,n in ranges):
             raise ValueError("load addresses must fit MAIN_RAM starting at 0x10000000")
-        with tempfile.TemporaryDirectory() as tmp:
+        TMP.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=TMP, prefix="image-") as tmp:
             dest = Path(tmp)/"raw.bin"
             subprocess.run([PREFIX+"objcopy", "-I", fmt, "-O", "binary", path, dest], check=True)
             return packet(dest.read_bytes(), BASE if not entry and kind != ".elf" else entry)
@@ -59,7 +61,7 @@ def install(frame, shell=False, run=False):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         subprocess.run(["sh", "tools/software/fs_build.sh"], cwd=ROOT, check=True,
                        env=dict(os.environ, FS_WRITER="1", FS_OUT=str(OUT)))
-        app = OUT/"rv32imc_zicsr_zifencei/app"
+        app = OUT / ISA / "app"
         symbols = subprocess.check_output([PREFIX+"nm", app/"image.elf"], text=True)
         box = int(re.search(r"^(\w+) B mailbox$", symbols, re.M)[1], 16)
         script = ["reg mstatus 0", f"mww {box} 0"]

@@ -31,7 +31,7 @@ make bit DEBUG=0
 python3 - <<'PY'
 import json
 from pathlib import Path
-report = json.loads(Path("build/reports/test.json").read_text())
+report = json.loads(Path("build/reports/regression/test.json").read_text())
 results = report["results"]
 if not report["plan"] or [r["task"] for r in results] != report["plan"]:
     raise SystemExit("incomplete run")
@@ -45,7 +45,7 @@ Vivado OOC、位流、依赖上代源码的 C 示例和工具链自测有独立�
 
 ## 复核记录
 
-主工作区单次运行 `make test` 返回 0。build/reports/test.json 中 36 项按计划顺序全部通过，记录耗时合计 223.2 秒（含编译缓存）。
+M11.5 当时的主工作区单次运行 `make test` 返回 0。该次报告中 36 项按计划顺序全部通过，记录耗时合计 223.2 秒（含编译缓存）。
 
 - 旧入口逐项映射至 48 条 Make 命令。工具链 9 项自测通过，覆盖错误传递、残留日志、缓存清理、无效任务、过期位流和仅编译模式。
 - 五种核级配置共 484 次运行，核对 59,640 个事件。另用 verification/rvc/compare.py 比较直通和缓冲取指的 100 组提交及数据请求记录，结果一致。上代冒泡排序 C 示例也通过。

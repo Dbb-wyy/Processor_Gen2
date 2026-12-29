@@ -1,4 +1,5 @@
 """Exercise the production RAM load and entry point on the simulated TAP only."""
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -7,13 +8,15 @@ import time
 
 from tools.boot.jtag import ram_script
 from tools.boot.upload import BASE, ROOT, packet
+from tools.flow.paths import TMP, VERILATOR
 
 
 def main():
-    tap = ROOT/"build/tap"
+    tap = VERILATOR / "tap"
     # Offset 4 skips an illegal word. Set a0=37, loop forever.
     frame = packet(struct.pack("<III", 0, 0x02500513, 0x6f), BASE+4)
-    with tempfile.TemporaryDirectory(dir=tap) as tmp:
+    TMP.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP, prefix="tap-") as tmp:
         folder = Path(tmp)
         socket = folder.relative_to(ROOT)/"tap"
         config = ram_script(folder, frame)
@@ -24,7 +27,7 @@ def main():
         commands += ["sleep 10", "halt", "echo [reg a0]",
                      "gen2_reset 4", "gen2_reset 0", "shutdown"]
         path.write_text("\n".join(commands)+"\n")
-        proc = subprocess.Popen([tap/"obj/Vsim_tap", Path(tmp).name+"/tap"], cwd=tap)
+        proc = subprocess.Popen([tap/"obj/Vsim_tap", os.path.relpath(ROOT/socket, tap)], cwd=tap)
         try:
             for _ in range(100):
                 if (ROOT/socket).is_socket():

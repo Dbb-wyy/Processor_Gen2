@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-out=$(mktemp -d)
+temp_root=$(python3 -m tools.flow.paths tmp)
+mkdir -p "$temp_root"
+out=$(mktemp -d "$temp_root/layout-XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 python3 - "$out" <<'PY'
 import sys, yaml

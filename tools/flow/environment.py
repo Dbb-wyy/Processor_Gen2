@@ -2,6 +2,7 @@
 import os
 import shutil
 from pathlib import Path
+from . import lifecycle
 from .common import BUILD
 
 
@@ -22,15 +23,4 @@ def doctor():
 
 
 def clean():
-    # Delete only identifiable generated simulator directories. Keep firmware,
-    # reports, SD images, DCPs and bitstreams, including the M09 recovery build.
-    if BUILD.is_symlink():
-        raise ValueError("refusing to clean a symlinked build directory")
-    candidates = {p.parent for p in BUILD.rglob("V*__verFiles.dat")}
-    candidates.update(p for p in BUILD.rglob("xsim.dir") if p.is_dir())
-    for path in sorted(candidates, reverse=True):
-        if (path == BUILD or path.resolve() != path or not path.is_dir()
-                or path.name in ("reports", "m09") or any(path.rglob("*.bit"))):
-            continue
-        print("Removing simulator cache", path)
-        shutil.rmtree(path)
+    lifecycle.clean(BUILD)

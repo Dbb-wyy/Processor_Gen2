@@ -15,16 +15,16 @@ make test-legacy
 make build-soc
 ```
 
-第三项为可选对照，需要相邻目录中的第一代 test_bubble_uart.c，也可以传入源文件路径。它使用独立的 build/legacy 输出，不覆盖板测镜像。仿真按接收端的位时间从 TX 信号逐位解码。默认程序验证冷启动与按键复位，第一代程序验证排序前后两行数字和 PASS 文本。构建脚本先检查 JTAG 命令和仿真，再生成 build/m07/hello.bit。
+第三项为可选对照，需要相邻目录中的第一代 test_bubble_uart.c，也可以传入源文件路径。它使用独立的 build/sim/verilator/legacy-uart 输出，不覆盖板测镜像。仿真按接收端的位时间从 TX 信号逐位解码。默认程序验证冷启动与按键复位，第一代程序验证排序前后两行数字和 PASS 文本。构建脚本先检查 JTAG 命令和仿真，再生成 build/fpga/legacy/soc/hello.bit。
 
 ## 实板验收
 
 仅在允许替换当前易失配置时执行。关闭其他硬件客户端，只接一台目标下载器。下载到 FPGA SRAM，不写 Flash。保留原生 JTAG，调试读回只使用 USER2。首先检查 DRC、CDC、时序及引脚报告。
 
 ```sh
-(cd build/m07 && vivado -mode batch -source ../../tools/bscan/hardware.tcl -tclargs hello)
+(cd build/fpga/legacy/soc && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl -tclargs hello)
 openocd -f tools/soc/read_tx.cfg
-(cd build/m07 && vivado -mode batch -source ../../tools/bscan/hardware.tcl -tclargs hello)
+(cd build/fpga/legacy/soc && vivado -mode batch -source ../../../../tools/bscan/hardware.tcl -tclargs hello)
 python3 tools/soc/read_serial.py
 ```
 

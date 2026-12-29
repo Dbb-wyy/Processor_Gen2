@@ -1,12 +1,40 @@
 """Run the M12.5 read-only EEPROM and SPI SD checks."""
 import argparse
+from datetime import date
+from hashlib import sha256
 import os
+from pathlib import Path
+from tempfile import mkdtemp
 import time
 
 import serial
 from serial.tools.list_ports import comports
 
-from upload import ROOT, packet, upload
+from upload import packet, upload
+from tools.flow.paths import BACKUPS, BOARD_FIRMWARE, ISA
+
+
+def save_eeprom_backup(original):
+    base = BACKUPS / "davinci-lite/eeprom" / date.today().isoformat()
+    base.mkdir(parents=True, exist_ok=True)
+    folder = Path(mkdtemp(prefix="run-", dir=base))
+    image = folder / "eeprom-original-1fff.bin"
+    digest = sha256(original).hexdigest()
+    checksum = folder / "SHA256SUMS"
+    for path, data in ((image, original), (checksum, f"{digest}  {image.name}\n".encode())):
+        with path.open("xb") as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+    if sha256(image.read_bytes()).hexdigest() != digest:
+        raise OSError(f"EEPROM backup checksum failed: {image}")
+    for path in (folder, *folder.parents[:5]):
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    print(f"EEPROM backup: {image}", flush=True)
 
 
 def main():
@@ -17,9 +45,8 @@ def main():
     ports = [p.device for p in comports() if (p.vid, p.pid) in {(0x1a86, 0x7523), (0x1a86, 0x5523)}]
     if args.port is None and len(ports) != 1:
         parser.error(f"choose --port, CH340 candidates {ports}")
-    out = ROOT / "build/m125"
-    payload = (out / ("eeprom" if args.eeprom_write else "") /
-               "rv32imc_zicsr_zifencei/app/image.bin")
+    name = "storage-eeprom" if args.eeprom_write else "storage"
+    payload = BOARD_FIRMWARE / name / ISA / "app/image.bin"
     with serial.Serial(args.port or ports[0], 115200, timeout=3, write_timeout=15, exclusive=True) as port:
         upload(port, packet(payload.read_bytes()))
         deadline = time.monotonic() + 300
@@ -44,10 +71,7 @@ def main():
             print(line, flush=True)
             if stage == "EEPROM BACKUP ":
                 original = bytes.fromhex(line[len(stage):])
-                with (out / "eeprom-original-1fff.bin").open("xb") as backup:
-                    backup.write(original)
-                    backup.flush()
-                    os.fsync(backup.fileno())
+                save_eeprom_backup(original)
                 port.write(b"W")
             if stage == "EEPROM RESTORE PASS " and bytes.fromhex(line[len(stage):]) != original:
                 raise SystemExit("EEPROM byte differs from saved backup")

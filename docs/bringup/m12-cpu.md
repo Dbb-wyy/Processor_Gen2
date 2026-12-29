@@ -27,7 +27,7 @@ python3 tools/boot/accept.py irq
 ```sh
 make program DEBUG=0
 python3 tools/boot/accept.py clock
-python3 tools/boot/upload.py build/m09/return_rom.bin --expect A
+python3 tools/boot/upload.py build/firmware/boot/uart-loader/return_rom.bin --expect A
 sleep 1
 python3 tools/boot/accept.py stream
 make program DEBUG=0

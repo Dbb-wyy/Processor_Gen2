@@ -3,7 +3,8 @@ import os
 import re
 import shutil
 from pathlib import Path
-from .common import BUILD, ROOT, CLOCKS, ISA, bench, boot_rom, run
+from .common import ROOT, CLOCKS, ISA, bench, boot_rom, run
+from .paths import VERILATOR, XSIM
 from .fpga import modes
 from .soc import io_soc
 
@@ -47,18 +48,18 @@ def snapshot(out, top, name, expected, *, generics=None, glbl=False, logfile=Non
 
 
 def forward():
-    out = BUILD / "m11/forward"
     tb = "verification/core/forward_tb.sv"
-    bench(out, "forward_tb", tb, lists=["core"], flags=["-Wno-TIMESCALEMOD"])
+    bench(VERILATOR / "forward", "forward_tb", tb, lists=["core"], flags=["-Wno-TIMESCALEMOD"])
+    out = XSIM / "forward"
     compile_sv(out, tb, files="core")
     snapshot(out, "forward_tb", "forward_sim", ["PASS WB to EX"], logfile="xsim.log")
 
 
 def dual():
     forward()
-    original = BUILD / "m11/dual_verilator"
+    original = VERILATOR / "dual"
     io_soc(original)
-    out = BUILD / "m11/dual"
+    out = XSIM / "dual"
     for isa in ("rv32i", ISA):
         shutil.copytree(original / isa, out / isa, dirs_exist_ok=True)
     compile_sv(out, "verification/soc/io_soc_tb.sv", files="io_soc")
@@ -71,7 +72,7 @@ def dual():
 
 
 def board():
-    out = BUILD / "m11/xsim"
+    out = XSIM / "board"
     compile_sv(out, "rtl/debug/scan_dtm.sv", "rtl/platform/davinci_soc.sv",
                "verification/board/board_tb.sv", files="io_soc", glbl=True)
     for mode in modes():
@@ -84,7 +85,7 @@ def board():
 
 
 def scan(kind):
-    out = BUILD / ("m043" if kind == "dtm" else "m041") / "sim"
+    out = XSIM / kind
     if kind == "dtm":
         compile_sv(out, "rtl/debug/scan_dtm.sv", "verification/dtm/probe.sv",
                    "verification/dtm/tb.sv", glbl=True)

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import yaml
 
-from tools.flow import cli, environment, fpga, xsim
+from tools.flow import cli, environment, fpga, paths, xsim
 from tools.flow.common import ROOT
 
 
@@ -36,7 +36,8 @@ class FlowChecks(unittest.TestCase):
                 plan = list(cli.expand(name, self.suites))
                 self.assertEqual(len(plan), len(set(plan)))
                 self.assertIn("test-tools", plan)
-                self.assertTrue(set(plan).isdisjoint(cli.HOST.keys() | {"program", "clean", "generate"}))
+                excluded = cli.HOST.keys() | cli.MAINTENANCE.keys() | {"program", "generate"}
+                self.assertTrue(set(plan).isdisjoint(excluded))
         plan = set(cli.expand("test", self.suites))
         self.assertTrue({"test-muldiv", "test-tap", "test-dual", "sim", "sim-bscan",
                          "sim-dtm", "test-firmware", "test-flash", "test-fs", "test-rtos",
@@ -45,7 +46,8 @@ class FlowChecks(unittest.TestCase):
         self.assertEqual({x[5:] for x in plan if x.startswith("core-")}, set(cli.cpu.CORES))
 
     def test_reject_bad_plan(self):
-        for entries in ([], ["missing"], ["cycle"], ["program"], ["upload"], ["flash-sd"], ["clean"]):
+        for entries in ([], ["missing"], ["cycle"], ["program"], ["upload"], ["flash-sd"],
+                        *([name] for name in cli.MAINTENANCE)):
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 cli.execute("cycle", {"cycle": entries})
 
@@ -56,7 +58,7 @@ class FlowChecks(unittest.TestCase):
         with patch.object(cli, "BUILD", self.out), patch.dict(cli.TASKS, {"bad": fail}):
             with redirect_stdout(StringIO()), self.assertRaises(subprocess.CalledProcessError):
                 cli.execute("suite", {"suite": ["bad", "test-map"]})
-        data = json.loads((self.out / "reports/suite.json").read_text())
+        data = json.loads((self.out / "reports/regression/suite.json").read_text())
         self.assertEqual(data["plan"], ["bad", "test-map"])
         self.assertEqual([x["status"] for x in data["results"]], ["FAIL"])
 
@@ -73,10 +75,11 @@ class FlowChecks(unittest.TestCase):
                 xsim.snapshot(self.out, "tb", "sim", ["PASS marker"])
 
     def test_clean(self):
-        cache = self.out / "m09/obj"
+        cache = self.out / "sim/verilator/loader/obj"
         cache.mkdir(parents=True)
         (cache / "Vtop__verFiles.dat").touch()
-        image = self.out / "m09/loader.bit"
+        image = self.out / "fpga/legacy/boot/loader.bit"
+        image.parent.mkdir(parents=True)
         image.touch()
         with patch.object(environment, "BUILD", self.out), redirect_stdout(StringIO()):
             environment.clean()
@@ -85,21 +88,21 @@ class FlowChecks(unittest.TestCase):
 
     def test_program_requires_one_fresh_bitstream(self):
         with patch.object(fpga, "vivado") as launch, patch.object(fpga, "py"), \
-                patch.object(fpga, "BUILD", self.out):
+                patch.object(paths, "FPGA", self.out):
             for value in ("both", "bad", "1", "0"):
                 with patch.dict(os.environ, DEBUG=value), self.assertRaises(ValueError):
                     fpga.program()
             launch.assert_not_called()
 
     def test_program_rejects_stale_image(self):
-        board = self.out / "m11/board0"
+        board = self.out / "experimental"
         board.mkdir(parents=True)
         bit = board / "davinci_soc.bit"
         bit.touch()
         os.utime(bit, (1, 1))
         (board / "routed.dcp").touch()
         with patch.object(fpga, "vivado") as launch, patch.object(fpga, "py"), \
-                patch.object(fpga, "BUILD", self.out), patch.dict(os.environ, DEBUG="0"):
+                patch.object(paths, "FPGA", self.out), patch.dict(os.environ, DEBUG="0"):
             with self.assertRaisesRegex(ValueError, "stale bitstream"):
                 fpga.program()
             launch.assert_not_called()
@@ -152,7 +155,7 @@ class FlowChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.execute("test", {"test": ["sim"]})
             cli.execute("sim", {})
-        data = json.loads((self.out / "reports/sim.json").read_text())
+        data = json.loads((self.out / "reports/regression/sim.json").read_text())
         self.assertEqual(data["results"][0]["status"], "COMPILED")
 
 

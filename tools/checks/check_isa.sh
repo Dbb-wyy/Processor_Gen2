@@ -1,7 +1,10 @@
 #!/bin/sh
 # Toolchain probe only. No firmware or board access.
 set -eu
-tmp=$(mktemp -d)
+cd "$(dirname "$0")/../.."
+temp_root=$(python3 -m tools.flow.paths tmp)
+mkdir -p "$temp_root"
+tmp=$(mktemp -d "$temp_root/isa-XXXXXXXX")
 trap 'rm -f "$tmp/probe.c" "$tmp/start.S" "$tmp/test.elf" "$tmp/test.dump"; rmdir "$tmp"' EXIT
 cd "$tmp"
 cross=${CROSS_COMPILE:-riscv64-unknown-elf-}

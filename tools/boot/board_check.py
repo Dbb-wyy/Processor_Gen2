@@ -2,9 +2,10 @@
 from time import sleep
 import serial
 from serial.tools.list_ports import comports
-from upload import ROOT,packet,upload
+from upload import packet,upload
+from tools.flow.paths import UART_LOADER
 
-out=ROOT/'build/m09'
+out=UART_LOADER
 ports=[p.device for p in comports() if (p.vid,p.pid) in {(0x1a86,0x7523),(0x1a86,0x5523)}]
 if len(ports)!=1:
     raise SystemExit(f'Expected one CH340, got {ports}')

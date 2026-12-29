@@ -2,10 +2,14 @@
 import argparse
 from pathlib import Path
 import struct
+import sys
 import zlib
 import yaml
 
-ROOT=Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.flow.paths import ROOT
+
 BASE,LIMIT,_=yaml.safe_load((ROOT/'config/soc.yaml').read_text())['regions']['MAIN_RAM']
 
 def packet(data,entry=BASE):
