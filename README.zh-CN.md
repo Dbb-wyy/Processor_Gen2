@@ -28,7 +28,7 @@ PASS: 152 runs, 14644 trace events compared
 
 ## 开发板快速操作
 
-标准版在同一条 JTAG 链上提供 CPU 调试和原生 FPGA 配置。`DEBUG=0` 用于对照实验。运行标准版时，在仓库根目录执行 `make select APP=interactive`，然后用 `make dev` 下载到易失 RAM 并连接串口。Ctrl+] 退出终端，`make monitor` 可重新连接。`make flash-sd` 更新卡上的 `APP.BIN`，`make flash-shell` 更新 `BOOT.BIN`。`make program` 将 FPGA 位流临时加载到 SRAM。[RV Shell 使用指南](docs/guides/rv-shell.md) · [电脑与板卡的命令边界](docs/guides/host-shell.md)
+标准版在同一条 JTAG 链上提供 CPU 调试和原生 FPGA 配置。`DEBUG=0` 用于对照实验。使用串口终端前，请为 Make 所用的 Python 安装 pyserial。运行标准版时，在仓库根目录执行 `make select APP=interactive`，然后用 `make dev` 下载到易失 RAM 并连接串口。Ctrl+] 退出终端，`make monitor` 可重新连接。`make flash-sd` 更新卡上的 `APP.BIN`，`make flash-shell` 更新 `BOOT.BIN`。`make program` 将 FPGA 位流临时加载到 SRAM。[RV Shell 使用指南](docs/guides/rv-shell.md) · [电脑与板卡的命令边界](docs/guides/host-shell.md)
 
 位流支持 G2R1 时，`make reset MODE=shell` 可一次性启动 SD Shell。显式指定 SD 或 Flash 启动失败时，板上进入 UART 引导程序，命令返回失败。`make test` 运行离线回归。**`make test-board` 会复位实板处理器**，默认检查成功后停在 UART 引导程序。SD、Flash 和 RAM 应用检查需显式启用。[启动模式与实板检查](docs/bringup/m13-1-5-reset.md)
 
@@ -76,20 +76,20 @@ CPU 直接从片上存储器执行程序，取指和数据访问各用一个端�
 
 在仓库根目录运行 GNU Make。用 `make help` 查看常用命令，用 `make list` 查看所有目标。仓库根目录的 Vivado 工程仍为初始工程，可重建产物位于 `build/`。发布包和验收记录放在 `artifacts/`，硬件备份放在 `backups/`。详见[构建目录与归档](docs/verification/m13-2-build.md)。
 
-完整回归还需要支持 `remote_bitbang` 的 OpenOCD、`gdb-multiarch` 和 `mkfs.fat`。运行 XSim 和 FPGA 实现前，请加载 Vivado 环境。以下两份外部源码未随仓库分发，请根据本机安装位置设置路径。
+完整回归还需要 C 编译器、支持 `remote_bitbang` 的 OpenOCD、`gdb-multiarch` 和 `mkfs.fat`。请同时安装 pyserial 和 `tclsh`。缺少其中一项时，对应的伪终端测试或 Tcl 复位检查会跳过，`make doctor` 和 `make test` 仍可能通过。运行 XSim 和 FPGA 实现前，请加载 Vivado 环境。以下两份外部源码未随仓库分发，请根据本机安装位置设置路径。
 
 ```sh
 export FREERTOS_KERNEL=/path/to/FreeRTOS/Source  # Kernel V10.3.1
 export XILFFS_SRC=/path/to/xilffs_v5_5/src       # FatFs R0.15a
 
-make doctor             # 检查完整回归所需的工具和外部源码
+make doctor             # 检查主要工具和外部源码
 make test               # 运行全部自带功能回归，包含双仿真器和仿真 GDB
 make impl DEBUG=both    # 两种调试配置的综合、布局布线及报告检查
 ```
 
 以上命令均无需开发板，不会向 FPGA 下载位流或写入 Flash。详细说明见[依赖与复现步骤](docs/verification/m10-offline.md)和[时序与 CDC 检查](docs/verification/m11-simulation.md)。
 
-只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bit DEBUG=0`。每个目标的结果保存在 `build/reports/regression/`，详见[工具指南和旧命令对照表](tools/README.md)。
+只测某个模块时，可以运行 `make test-dma`、`make test-dual` 或 `make test-soc`。只构建普通版位流时，运行 `make bit DEBUG=0`。构建和测试目标的 JSON 报告保存在 `build/reports/regression/`，详见[工具指南和旧命令对照表](tools/README.md)。
 
 ## 阅读与修改源码
 

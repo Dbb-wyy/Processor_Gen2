@@ -1,4 +1,4 @@
-#时 RV Shell 使用指南
+# RV Shell 使用指南
 
 RV Shell 是运行在 Processor_gen2 上的串口命令行。用它可以浏览 SD 卡、读写一行文本，以及启动卡上的应用。
 
@@ -119,6 +119,8 @@ rv:/>
 示例中的 `^C` 表示按 **Ctrl+C**。在 `app>` 下可以输入 `help` 查看应用自己的命令，每行最多 79 个可打印 ASCII 字符。
 
 `boot` 会触发软件复位，由启动 ROM 校验并加载 `/APP.BIN`。Shell 和应用共用 128 KiB 主 RAM，运行应用时 Shell 已被覆盖。interactive 收到 Ctrl+C 后再次触发软件复位，从卡上重载 `/BOOT.BIN`，因此返回时工作目录总是根目录。
+
+`make build-shell` 配套的 `APP.BIN` 是 hello 验收程序，持续输出 `GEN2 RV32I C PASS 43`，也可按 Ctrl+C 返回 Shell。若要看到上例的 `app>`，请安装 `interactive`。配套 hello 的测试卡要求见 [M12 SD Shell 测试准备](../bringup/m12-system.md#sd-shell-测试准备)。
 
 若自己的应用没有处理 Ctrl+C，请等写卡等操作完成后，保持卡已插好，短按系统 **RESET** 键。不要按 PROGRAM_B。
 

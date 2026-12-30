@@ -2,7 +2,9 @@
 
 [项目首页](../README.zh-CN.md) · [工程路线](roadmap.md) · [系统架构](architecture.md) · [地址映射](memory-map.md) · [构建和测试工具](../tools/README.md)
 
-首次了解项目可以从[取指前端图解](guides/fetch-guide.pdf)开始。准备复现实验时，先看[整机离线验收](verification/m11-simulation.md)。早期设计记录保留了当时的方案与取舍，当前验证范围以验收记录为准。
+首次了解项目可以从[取指前端图解](guides/fetch-guide.pdf)开始。复现当前版本时，先按[完整构建](../README.zh-CN.md#复现完整构建)准备依赖，再看[仿真与时序检查](verification/m11-simulation.md)。
+
+[工程路线](roadmap.md)列出了各阶段的交付范围。查 V1.0 的实测结论请看[标准版验收](bringup/m13-1-5-reset.md)，查当前输出路径请看[M13.2 构建目录与归档](verification/m13-2-build.md)。早期文档保留当时的设计方案和测试配置。例如 M03 提议比较静态预测，V1.0 实际使用顺序取指。
 
 使用 G2R1 调试接口时，参阅 [JTAG 一次性启动与实板检查](bringup/m13-1-5-reset.md)。`make test` 可在没有开发板的电脑上运行。`make test-board` 会复位已连接的处理器并改变正在运行的程序。
 

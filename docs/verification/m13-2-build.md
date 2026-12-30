@@ -42,12 +42,14 @@ make build APP=interactive
 make archive APP=interactive
 ```
 
-默认使用 HEAD 的唯一标签，否则取提交号前 12 位。也可指定新名称 `VERSION=trial-01`。同名目录不会被替换。有未提交变更时不能以当前 Git 标签发布。归档使用默认 ISA 与标准调试版，应用由 APP 或本机选择决定。源码指纹覆盖 Makefile、config、rtl、software、verification 和 tools，不覆盖外部依赖。归档不重编固件，源码或外部依赖变动后请重新执行上述流程。
+默认使用 HEAD 的唯一标签，否则取提交号前 12 位。也可指定新名称 `VERSION=trial-01`。同名目录不会被替换。有未提交变更时不能以当前 Git 标签发布。归档使用默认 ISA 与标准调试版，应用由 APP 或本机选择决定。源码指纹覆盖 Makefile、config、rtl、software、verification 和 tools，包括 tools/README.md，不覆盖外部依赖。归档不重编固件，源码或外部依赖变动后请重新执行上述流程。
+
+归档前先核对工具测试没有跳过预期用例。归档入口只核对顶层任务的通过状态和源码指纹，无法从 JSON 判断 unittest 是否跳过了子测试。
 
 归档入口检查标准位流时效、实现报告、完整回归计划、回归源码的 SHA-256 指纹和两份 G2U1 镜像与各自原始二进制的一致性。Vivado 从标准位流生成配置区 MCS，未合并 Flash 应用槽。暂存副本通过 SHA-256 校验后发布到 `artifacts/releases/<版本>/`。清单记录版本、提交、工具、应用与来源。新生成的发布包不自动获得实板验收结论。
 
 ```sh
-(cd artifacts/releases/V1.0 && sha256sum -c SHA256SUMS)
+(cd artifacts/releases/V1.0 && sha256sum -c SHA256SUMS)  # 本机已有 V1.0 时使用，新包请替换版本目录
 ```
 
 ## 本机历史数据

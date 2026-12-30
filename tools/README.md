@@ -4,7 +4,7 @@
 
 Run GNU Make from the repository root. The default goal prints help. `make test` runs offline. `make test-board` resets a connected processor and leaves it in the UART loader by default.
 
-在仓库根目录运行 `make` 查看帮助，`make list` 列出全部目标。首次体验只需 Python 3.9+、PyYAML、Verilator、Make、C++ 和支持 RV32 的 GCC/Binutils。完整回归还需要 C 编译器、OpenOCD、GDB、mkfs.fat、XSim 和两份外部源码。请先加载 Vivado 环境，在命令行指定 FREERTOS_KERNEL 和 XILFFS_SRC，示例见[中文首页](../README.zh-CN.md#复现完整构建)。
+在仓库根目录运行 `make` 查看帮助，`make list` 列出全部目标。首次体验只需 Python 3.9+、PyYAML、Verilator、Make、C++ 和支持 RV32 的 GCC/Binutils。完整回归还需要 C 编译器、支持 remote_bitbang 的 OpenOCD、gdb-multiarch、mkfs.fat、XSim 和两份外部源码。为覆盖全部工具测试，还要为 Make 使用的 Python 安装 pyserial，并在 PATH 中提供 `tclsh`。请先加载 Vivado 环境，在命令行指定 FREERTOS_KERNEL 和 XILFFS_SRC，示例见[中文首页](../README.zh-CN.md#复现完整构建)。
 
 ## Host and board · 日常开发
 
@@ -44,8 +44,8 @@ make dev
 
 | Command | Scope · 覆盖范围 |
 | --- | --- |
-| `make doctor` | 检查工具路径和 FreeRTOS、FatFs 必要文件。实际版本兼容性由回归验证 |
-| `make test-tools` | 工具链自测，检查任务覆盖、失败传播、日志、清理范围及上板前的参数检查。板级命令使用软件桩，串口终端测试使用伪终端 |
+| `make doctor` | 检查工具路径和 FreeRTOS、FatFs 必要文件。不检查 pyserial、tclsh 或工具版本 |
+| `make test-tools` | 工具链自测，检查任务覆盖、失败传播、日志、清理范围及上板前的参数检查。板级命令使用软件桩，缺少 pyserial 会跳过伪终端测试，缺少 tclsh 会跳过 Tcl 复位脚本测试。检查 unittest 输出中的 skipped 计数 |
 | `make test-core` | 默认 machine。ISA 可选 rv32i、rv32im、rv32imc、rv32imc_queue、machine |
 | `make test-cores` | 上述五种配置分别与参考模型比对 |
 | `make test-soc` | 存储、总线、引导、中断、外设、DMA、SD、Flash、FatFs、FreeRTOS、调试模块 |
@@ -59,7 +59,7 @@ make dev
 | `make build-shell` | 构建 100 MHz 板用 G2U1 镜像，输出 build/firmware/shell/BOOT.BIN 和 APP.BIN |
 | `make images-m12` | 离线构建 10 份实板应用。串口操作见 [M12 验收步骤](../docs/bringup/m12-cpu.md) |
 | `make build APP=hello` | 构建 software/examples/hello.c，输出 build/firmware/apps/hello/image.bin 等文件。默认 rv32imc_zicsr_zifencei |
-| `make build APP=interactive` | 生成串口交互示例 build/firmware/apps/interactive/APP.BIN。输入文本、upper TEXT、len TEXT 或 help，每行最多 79 个可打印 ASCII 字符，Ctrl+C 返回 Shell |
+| `make build APP=interactive` | 生成串口交互示例 build/firmware/apps/interactive/APP.BIN。输入文本、upper TEXT、len TEXT 或 help，每行最多 79 个可打印 ASCII 字符，Ctrl+C 触发软复位，卡上有有效的 Shell 镜像时返回 Shell |
 | `make test-map` / `make generate` | 分别检查或重新生成地址表、C 头文件和 SV 包 |
 | `make size` | 查看构建分类、可清缓存、归档和备份的磁盘占用 |
 | `make clean` | 清理模拟器编译缓存及 build/tmp，保留位流、固件、报告和 Vivado 检查点 |
@@ -73,7 +73,7 @@ make dev
 ## FPGA builds · FPGA 构建
 
 - `make synth` 生成综合检查点。`make impl` 从固件开始重建并检查布线、约束、CDC、DRC、建立、保持和脉宽。`make bit` 完成同样检查后才从 routed.dcp 生成 davinci_soc.bit。三个目标可以独立调用，无需逐个运行。
-- synth、impl、bit、program 默认 DEBUG=1（标准版，有 CPU 调试，SD → Flash 0x400000 → UART）。DEBUG=0 只用于无调试实验（SD → UART）。构建两版时显式传 DEBUG=both，program 一次只接受一版。完整 test 仍检查两版。设置 DEBUG=1 或 DEBUG=0 可选其中一版。输出目录分别为 build/fpga/standard 与 build/fpga/experimental。
+- synth、impl、bit、program 默认 DEBUG=1（标准版，有 CPU 调试，SD → Flash 0x400000 → UART）。DEBUG=0 只用于无调试实验（SD → UART）。构建两版时显式传 DEBUG=both，program 一次只接受一版。`make test` 始终仿真两版，不执行综合或布线。单独执行 `make sim` 时可用 DEBUG=1 或 DEBUG=0 选择一版。输出目录分别为 build/fpga/standard 与 build/fpga/experimental。
 - `make ooc-system ISA=debug_soc` 用于独立实现。除五种 CPU 配置外还接受 irq_soc、io_soc、debug_soc。默认 rv32i。OOC 不计入完整板级时序验收。
 - `make build-boot` 等早期工程使用原有 Vivado Tcl，可能覆盖同名构建产物。需保留 M09 恢复位流时请先备份。
 

@@ -1,10 +1,10 @@
 # M10 离线联调记录
 
-2026-12-23，目标 XC7A35T-FGG484-2。扩展顶层为 [io_soc](../../rtl/soc/io_soc.sv)，文件表为 [tools/filelists/io_soc.f](../../tools/filelists/io_soc.f)。沿用五级直通 RV32IMC_Zicsr_Zifencei、AXI4-Lite/APB4 和双口 BRAM。原 M09 下载顶层仍实例化 mini_soc。仓库里的 M09 位流不能运行依赖新增寄存器的应用。
+2026-12-23，目标 XC7A35T-FGG484-2。扩展顶层为 [io_soc](../../rtl/soc/io_soc.sv)，文件表为 [tools/filelists/io_soc.f](../../tools/filelists/io_soc.f)。沿用五级直通 RV32IMC_Zicsr_Zifencei、AXI4-Lite/APB4 和双口 BRAM。原 M09 下载顶层仍实例化 mini_soc。用 M09 顶层生成的位流不能运行依赖新增寄存器的应用。
 
 ## 重建与验收
 
-从仓库根目录执行。沿用 M04–09 工具链，另需 mkfs.fat。FreeRTOS 和 FatFs 使用本机已有 C 源文件，未复制进仓库。可用环境变量覆盖脚本中的本机默认路径。
+从仓库根目录执行。沿用 M04–09 工具链，另需 mkfs.fat。当前 `make test-offline` 包含工具自测，请安装 pyserial 与 tclsh，避免跳过伪终端与 Tcl 检查。FreeRTOS 和 FatFs 使用本机已有 C 源文件，未复制进仓库。可用环境变量覆盖脚本中的本机默认路径。
 
 | 变量 | 验证版本与目录要求 |
 |---|---|
@@ -28,7 +28,7 @@ make ooc-system ISA=debug_soc
 | make test-io-soc | GCC 程序，50/100 MHz。连续片选的 512 字节 SPI 收发，UART RX 循环缓冲覆盖两轮，TX 回传 EFGH。另在 50 MHz 开启调试，中途停核 10000 拍，检查 DMA 排空、MTIMER 冻结、UART 缓冲及恢复 |
 | make test-sd | SPI 线级 SDHC 模型，轮询及 DMA 各一次 CMD24 和两次 CMD17，校验 512 字节、移卡后报错及重新初始化。DMA 接收 1024 字节、发送 512 字节 |
 | make test-fs | 在 64 MiB FAT32 测试镜像上创建 777 字节 LOG.BIN，卸载重挂后比对。ROM 轮询读 BOOT.BIN，验证 GCC 串口输出。破坏 CRC 后不得跳入 RAM，UART 回复 H。最后启动 FreeRTOS Shell，读写文件并重启切换应用 |
-| make test-flash | 独立 Flash 启动构建，0x03 单线和 0x6B 四线读各覆盖正确和错误 CRC。只在引脚模型使用偏移 0x400000，不代表真实 Flash 分区 |
+| make test-flash | 独立 Flash 启动构建，0x03 单线和 0x6B 四线读各覆盖正确和错误 CRC。M10 在引脚模型中使用偏移 0x400000。后续标准位流在相同地址使用单线读取，见[实板记录](../bringup/m12-system.md) |
 | make test-rtos | 50/100 MHz 各 32 次 MTIP、32 次 ECALL、16 次 UART IRQ 送队列及串口回显。忙循环低优先级任务被抢占，高优先级任务延时两 tick 后恢复 |
 | make test-debug | 核级停核、CSR/GPR、断点、单步、错误处理和 DMI 访问主 RAM。检查只写一次、重新取指、错误清除和 ndmreset |
 | make test-tap | GDB 经管道连接 OpenOCD，再经临时 Unix socket 驱动仿真 TAP，穿过 scan_dtm、DM 和 CPU。加载 16 字节 ELF，单步检查 a0 为 17，硬件断点处为 22，再单步为 23，软件断点命中同一 PC |

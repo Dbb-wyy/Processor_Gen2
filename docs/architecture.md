@@ -2,6 +2,8 @@
 
 当前阶段见[工程路线与验收](roadmap.md)。以 AI 协作完成可复现、可验证、可上板的处理器为主。用户决定关键架构和范围，AI 提出方案、实施和验证，原理按需展开。
 
+以下保留各轮设计决策。V1.0 已在达芬奇 Lite 上验收 100 MHz 标准版（`DEBUG=1`）。[M09 UART 引导](bringup/m09-loader.md)、[M12.9 FreeRTOS](bringup/m12-system.md#m129-freertos) 和 [M12.10 配置 Flash 冷启动](bringup/m12-system.md#m1210-配置-flash-与独立启动) 均已通过实板验证。现行启动顺序和一次性复位接口见 [M13.1.5](bringup/m13-1-5-reset.md)。
+
 ## 第一轮 · 已确认
 
 - 面向正点原子达芬奇 Lite XC7A35T，当前 Vivado 工程选择 xc7a35tfgg484-2。用 SystemVerilog 实现五级流水线 RV32 SoC，运行 GCC 编译的裸机 C 程序，最终上板运行 FreeRTOS。
@@ -11,7 +13,7 @@
 
 ## M03 · 核心微架构
 
-采用 [RV32IMC_Zicsr_Zifencei、ILP32 与机器模式](design/m03-isa.md)。[M03.2 核心接口](design/m03-interfaces.md)已确认。[M03.3 五级时序](design/m03-pipeline.md)和 [M03.4 取指与分支策略](design/m03-frontend.md)已确认。[M03.5 译码与寄存器堆](design/m03-decode.md)已确认。M03.6–9 的执行、冒险、机器态和调试决策见 [M03.10 冻结清单](design/m03-freeze.md)。
+采用 [RV32IMC_Zicsr_Zifencei、ILP32 与机器模式](design/m03-isa.md)。[M03.2 核心接口](design/m03-interfaces.md)已确认。[M03.3 五级时序](design/m03-pipeline.md)和 [M03.4 取指与分支策略](design/m03-frontend.md)已确认，当前 RTL 顺序取指，由 EX 处理分支和跳转重定向。[M03.5 译码与寄存器堆](design/m03-decode.md)已确认。M03.6–9 的执行、冒险、机器态和调试决策见 [M03.10 冻结清单](design/m03-freeze.md)。
 
 ### 本机试编译记录
 
@@ -29,7 +31,7 @@ test_bubble_uart 在上述三种配置下均缺少 memcpy。第二代裸机运�
 - 采用方案 C。CPU 分离取指和数据端口，共享 128 KiB 可执行片上主 RAM。同步双端口 BRAM 的 A 口只取指，B 口读写数据，支持四路字节写使能。第一版不实现 Cache，不接外部 DDR。
 - 采用独立 Boot ROM 和 MMIO 外设通路，目标支持 UART 下载后执行。接口按本地获准后固定延迟、仲裁和外设可等待的混合方案起草，握手和暂停规则见 M03.2 和 M03.7。
 - 容量与地址规划见 M02.7 和 M02.8。
-- 探索性独立综合结果为主 RAM 使用 32/50 块 RAMB36E1。待正式 RTL 复测字节写、同址冲突及系统时序。该结果不作为整机验收。
+- 方案选型时的探索性独立综合使用 32/50 块 RAMB36E1。后续 [M05 正式存储和互连 RTL](core/m05-fabric.md) 验证了字节写与同址冲突。整机时序与实板结果见 [V1.0 验收](bringup/m13-1-5-reset.md)。
 
 ## M02.3–M02.4 · 已选方案二
 
@@ -75,6 +77,6 @@ test_bubble_uart 在上述三种配置下均缺少 memcpy。第二代裸机运�
 ## 唯一 JTAG 口的原生配置能力（硬性验收条件）
 
 - 所有版本必须保留 Vivado 经板载下载器识别 XC7A35T、重新下载普通位流的能力，包括 CPU 卡死、系统时钟未启动和 DEBUG_EN=0。不得依赖 CPU 软件或自研调试器才能恢复下载。
-- 仅使用 BSCANE2 的 USER2/USER3 接入自研逻辑，调试器不得发出 FPGA 配置、擦除或熔丝编程指令。禁止禁用 JTAG、写 eFUSE、改写下载器 EEPROM、启用限制重配置的安全选项。默认只做 SRAM 下载。未来 M09 的 Flash 写入另行评审并取得明确授权。
+- 仅使用 BSCANE2 的 USER2/USER3 接入自研逻辑，调试器不得发出 FPGA 配置、擦除或熔丝编程指令。禁止禁用 JTAG、写 eFUSE、改写下载器 EEPROM、启用限制重配置的安全选项。`make program` 只下载到 SRAM。配置 Flash 写入须另行评审并取得明确授权，首次写入和独立启动记录见 [M12.10](bringup/m12-system.md#m1210-配置-flash-与独立启动)。
 - OpenOCD 和 Vivado 分时独占。每次更改 JTAG、调试复位、配置相关约束或位流选项，先审查脚本和配置，再做 Vivado 下载 → 调试访问 → 释放 → Vivado 重新识别和复下载，核对器件及 DONE=1。调试裁剪版用原生识别替代 USER 访问。复下载失败即停止后续编程，优先排查工具占用和连接，不尝试改安全设置或写 Flash。
-- M04.1–2 已验证单 USER2 路径，见[实板记录](bringup/m04-bscan.md)。M04.3 双链和后续整机须重新实测。参考 [AMD UG953 BSCANE2](https://docs.amd.com/r/2025.1-English/ug953-vivado-7series-libraries/BSCANE2)。
+- [M04.1–2](bringup/m04-bscan.md) 已实测单 USER2 路径，[M04.3](bringup/m04-dtm.md) 已实测 USER2/USER3 双链与模拟 DMI。[M12.8](bringup/m12-system.md#m128-openocd-和-gdb) 已在 100 MHz 整机上完成 GDB 调试和原生 JTAG 复下载。原语参考 [AMD UG953 BSCANE2](https://docs.amd.com/r/2025.1-English/ug953-vivado-7series-libraries/BSCANE2)。

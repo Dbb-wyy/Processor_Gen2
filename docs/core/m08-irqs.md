@@ -1,6 +1,6 @@
 # M08.4 · 中断外设和裸机 C 验证
 
-`mini_soc.MACHINE=1` 选择五级 RV32IMC_Zicsr_Zifencei 核，使用现有 AXI4-Lite 到 APB4 桥接入机器定时器、软件中断、32 源 PLIC 和 UART TX。M07 板级默认配置保持 RV32I。新增寄存器见[地址表](../memory-map.md)，软件和 RTL 常量由 config/soc.yaml 生成。
+`mini_soc.MACHINE=1` 选择五级 RV32IMC_Zicsr_Zifencei 核，使用现有 AXI4-Lite 到 APB4 桥接入机器定时器、软件中断、32 源 PLIC 和 UART TX。此处的 RV32I 默认配置仅指 M07 的早期板级顶层。V1.0 标准版使用 [io_soc](../../rtl/soc/io_soc.sv)，启用机器模式和中断。新增寄存器见[地址表](../memory-map.md)，软件和 RTL 常量由 config/soc.yaml 生成。
 
 ## 约定
 

@@ -28,7 +28,7 @@ PASS: 152 runs, 14644 trace events compared
 
 ## On the board
 
-The standard bitstream supports CPU debugging through the same JTAG connection used for native FPGA configuration. `DEBUG=0` is an experimental build. With the standard image running, try `make select APP=interactive` followed by `make dev`. This opens the terminal and loads the application into volatile RAM. Ctrl+] closes the terminal. Use `make monitor` to reconnect. `make flash-sd` updates `APP.BIN` on the card and `make flash-shell` updates `BOOT.BIN`. `make program` temporarily configures the FPGA in SRAM. [RV Shell user guide (Chinese)](docs/guides/rv-shell.md) · [Host and Shell guide](docs/guides/host-shell.md)
+The standard bitstream supports CPU debugging through the same JTAG connection used for native FPGA configuration. `DEBUG=0` is an experimental build. Install pyserial for the Python interpreter used by Make before using the UART terminal. With the standard image running, try `make select APP=interactive` followed by `make dev`. This opens the terminal and loads the application into volatile RAM. Ctrl+] closes the terminal. Use `make monitor` to reconnect. `make flash-sd` updates `APP.BIN` on the card and `make flash-shell` updates `BOOT.BIN`. `make program` temporarily configures the FPGA in SRAM. [RV Shell user guide (Chinese)](docs/guides/rv-shell.md) · [Host and Shell guide](docs/guides/host-shell.md)
 
 With a G2R1-capable bitstream, `make reset MODE=shell` selects the SD Shell for one boot. A failed explicit SD or Flash selection enters the UART loader and returns a command failure. `make test` runs offline. **`make test-board` resets the connected processor** and leaves it in the UART loader when the default checks pass. SD, Flash, and RAM application checks require explicit selection. [Boot modes and board checks](docs/bringup/m13-1-5-reset.md)
 
@@ -76,20 +76,20 @@ The debug build has 33 ps of setup margin. Recheck timing after changing RTL, co
 
 Use GNU Make from the repository root. Run `make help` for common commands or `make list` for individual targets. The root Vivado project is the initial scaffold. Rebuildable files go under `build/`. Local releases and acceptance records live in `artifacts/`, hardware backups in `backups/`. Use `make size` to inspect disk usage and `make clean` to clear caches and temporary files. Only `make distclean` removes the entire build tree.
 
-For the full regression, install OpenOCD with `remote_bitbang`, `gdb-multiarch`, and `mkfs.fat`. Load the Vivado environment for XSim and FPGA implementation. The build also uses two external source trees that are not bundled here. Set these variables to match your installation.
+For the full regression, install a C compiler, OpenOCD with `remote_bitbang`, `gdb-multiarch`, and `mkfs.fat`. Install pyserial and `tclsh` to include the pseudo-terminal tests and the Tcl reset checks. Without them, the corresponding tests are skipped even if `make doctor` and `make test` pass. Load the Vivado environment for XSim and FPGA implementation. The build also uses two external source trees that are not bundled here. Set these variables to match your installation.
 
 ```sh
 export FREERTOS_KERNEL=/path/to/FreeRTOS/Source  # Kernel V10.3.1
 export XILFFS_SRC=/path/to/xilffs_v5_5/src       # FatFs R0.15a
 
-make doctor             # Check full regression prerequisites
+make doctor             # Check core tools and external sources
 make test               # Run all bundled functional suites, including XSim and GDB
 make impl DEBUG=both    # Implement both debug configurations and check reports
 ```
 
 These commands run without a board and do not program the FPGA or Flash. See the [dependency notes](docs/verification/m10-offline.md) and [timing and CDC checks](docs/verification/m11-simulation.md) for details. Most design notes are in Chinese.
 
-For a focused run, try `make test-dma`, `make test-dual`, or `make test-soc`. Use `make bit DEBUG=0` to generate the non-debug bitstream locally. Find per-target JSON results in `build/reports/regression/` and the [command guide and migration table](tools/README.md) under tools.
+For a focused run, try `make test-dma`, `make test-dual`, or `make test-soc`. Use `make bit DEBUG=0` to generate the non-debug bitstream locally. Find build and test JSON reports in `build/reports/regression/` and the [command guide and migration table](tools/README.md) under tools.
 
 ## Working with the source
 

@@ -16,7 +16,7 @@ loop: addi t0, t0, -1     # 减去 1，结果放回 t0
 <table><tr><th>IF</th><th>ID</th><th>EX</th><th>MEM</th><th>WB</th></tr><tr><td class="ok">取指令</td><td class="ok">译码、读数</td><td>运算、判断</td><td>访问数据</td><td>写回结果</td></tr></table>
 <p>当 bne 走到 EX 才判断出要不要跳时，ID 和 IF 可能已经在处理它后面的指令。每次都停下等答案，前两个阶段就会经常空着。</p>
 <aside><b>取指前端</b>负责选择地址、读回指令、把完整指令交给译码器。这里的“指”是指令。这个项目把前端放在 IF 和 ID 的入口，绿色两格标出了它涉及的阶段。</aside>
-<p class="small">本讲义以达芬奇 Lite 上规划的 RV32IMC 处理器为例。先假设数据及时就绪，再逐步加入取指等待。图中的时序均为教学示意。</p>
+<p class="small">本讲义以达芬奇 Lite 上的 RV32IMC 处理器为例。先假设数据及时就绪，再逐步加入取指等待。图中的时序均为教学示意。</p>
 <footer>RV32IMC　 /　 五级流水线入门 <span>01　/　04</span></footer></section>
 <section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>02　指令边界</span></header>
 <h1>每次读 4 字节，为什么 PC 只加 2？</h1>
@@ -25,7 +25,7 @@ loop: addi t0, t0, -1     # 减去 1，结果放回 t0
 <p>FPGA 内部有成块的存储器，叫 BRAM。本项目的取指端口每次读一个 32 位的“字”，也就是 4 字节。同步读取需要先递交地址，之后才能拿到数据。</p>
 <p>RISC-V 的 C 扩展允许把一部分常用操作压成 16 位。这里 C 表示压缩指令，和编程语言 C 没有关系。试着按地址从左到右读下图，每格是 2 字节。</p>
 <table style="table-layout:fixed"><tr><th colspan="2">第一个字</th><th colspan="2">第二个字</th></tr><tr><td>0x10000000</td><td>0x10000002</td><td>0x10000004</td><td>0x10000006</td></tr><tr><td class="ok">A · 完整</td><td class="hot">B · 低 16 位</td><td class="hot">B · 高 16 位</td><td class="ok">C · 完整</td></tr></table>
-<p class="small">0x 表示十六进制。工程的 GCC 测试在 0x10000002 放了一条 32 位指令。这里用 A、B、C 演示同样的位置关系，两侧指令为示意。</p>
+<p class="small">0x 表示十六进制。图中从 0x10000002 开始的 32 位指令横跨两个字。A、B、C 仅用于演示地址关系。</p>
 <h2>前端怎样把 B 拼出来？</h2>
 <p><b>① 找开头。</b> A 从地址末尾 00 开始，长度为 2 字节。顺序执行后，PC 指到 02。此时第一个字还剩一半，不能丢掉。</p>
 <p><b>② 看长度。</b> 看指令开头最低两位。在本项目支持的编码里，非 11 按短指令处理，11 按 32 位候选处理，之后还要检查编码是否合法。</p>
@@ -47,7 +47,7 @@ loop: addi t0, t0, -1     # 减去 1，结果放回 t0
 <p>给这条分支一个只能取 0 到 3 的计数器。实际跳了就加 1，没跳就减 1。到边界就停住，这叫饱和。每次用更新前的数值猜方向。</p>
 <table style="table-layout:fixed"><tr><td class="hot">0　强不跳</td><td class="hot">1　弱不跳</td><td class="ok">2　弱跳</td><td class="ok">3　强跳</td></tr><tr><td colspan="4">←　实际不跳，向左一格　　　实际跳，向右一格　→</td></tr></table>
 <p>从 1 开始，四次判断前分别是 <b>1、2、3、3</b>，退出后回到 2。假如下次又进入这个循环，计数器还在 2，第一次就能猜对了。</p>
-<aside><b>猜跳之后，去哪儿？</b> 方向预测表（BHT）可以存很多这样的计数器。目标缓冲表（BTB）记住曾经跳到的地址。我们先在 ID 读出分支偏移，用 PC 加偏移算出目标，暂时不用这两张表。</aside>
+<aside><b>猜跳之后，去哪儿？</b> V1.0 按顺序取指，在 EX 判断是否跳转，并用分支指令的 PC 加偏移算出目标。向后预测和两位计数器是教学对照，当前硬件没有方向预测表（BHT）或目标缓冲表（BTB）。</aside>
 <footer>RV32IMC　 /　 五级流水线入门 <span>03　/　04</span></footer></section>
 <section><header>PROCESSOR_GEN2　 /　 新生讲义 <span>04　纠错</span></header>
 <h1>猜错了，串口会多发一个字节吗？</h1>

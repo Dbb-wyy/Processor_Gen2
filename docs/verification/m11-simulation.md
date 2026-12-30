@@ -1,6 +1,6 @@
 # M11 整机离线验收
 
-范围为 XC7A35T-FGG484-2、五级直通流水线、100 MHz、DEBUG_EN 开关两种配置。功能验证用 RTL Testbench，时序验证用 Vivado 布线后静态时序分析。上板基线见 [M09](../bringup/m09-loader.md)。
+本文记录 2026-12-23 的离线验收，范围为 XC7A35T-FGG484-2、五级直通流水线、100 MHz 和两种 `DEBUG_EN` 配置。功能验证用 RTL Testbench，时序验证用 Vivado 布线后静态时序分析。当时的实板基线是 [M09 50 MHz UART 引导](../bringup/m09-loader.md)。后续完成 [M12 100 MHz 整机实测](../bringup/m12-system.md)，V1.0 标准位流见 [M13.1.5](../bringup/m13-1-5-reset.md)。
 
 ## 启动故障和复现
 
@@ -20,16 +20,16 @@ make test-cores
 make test-tap
 make test-dual
 make sim
-make impl
+make impl DEBUG=both
 ```
 
 - 双仿真器回归包含前递定向测试和同一组 GCC 固件的 SoC 测试，覆盖 50 MHz、100 MHz 和 50 MHz 调试版，检查 UART 循环接收、SPI DMA 传输 512 字节、PWM 中断和停核排空。单独复跑前递用 make test-forward。
-- 板级 XSim 使用 UNISIM 原语。50 MHz 输入经 MMCM 倍频到 100 MHz，连续 100 周期应耗时 1 µs。模拟无卡，Boot ROM 尝试 SD 后回退到 UART，收到 G2U1 后回复 H。再次拉低复位，检查失锁、重锁和第二次启动。另有控制信号和分支操作数的未知值检查。
-- 板级实现可用 `make impl DEBUG=1` 或 `make impl DEBUG=0` 单独构建调试版或普通版。报告分别在 build/fpga/standard 和 build/fpga/experimental。检查 BSCANE2 数量分别为 2 和 0。调试版只占用 USER2、USER3，脚本不下载位流，不写 Flash。
+- 板级 XSim 使用 UNISIM 原语。50 MHz 输入经 MMCM 倍频到 100 MHz，连续 100 周期应耗时 1 µs。M11 模拟无卡，Boot ROM 尝试 SD 后回退到 UART。当前标准版在 SD 和 UART 之间还会尝试 Flash。收到 G2U1 后回复 H。再次拉低复位，检查失锁、重锁和第二次启动。另有控制信号和分支操作数的未知值检查。
+- 当前 `make impl` 默认构建 `DEBUG=1` 标准版，显式使用 `DEBUG=both` 才构建两版。也可用 `DEBUG=1` 或 `DEBUG=0` 单独构建。完整报告分别位于 `build/fpga/standard` 和 `build/fpga/experimental`，时序和资源报告副本见 [M13.2 构建目录](m13-2-build.md#日常查找)。两版分别检查 2 个和 0 个 BSCANE2。调试版只占用 USER2、USER3。实现过程仅生成本地检查点和报告。
 
 ## 验收边界
 
-板级 ROM 测试走 SD 和 UART 回退路径。Flash 读取启动、SD 文件读写、FreeRTOS 和 Shell 由 [M10 外设模型](m10-offline.md) 分别覆盖。I/O 约束给同步外部数据预留 1 ns 最大延迟预算，不能替代实物卡、Flash、走线和外部接口的时序测量。真实介质、断电启动、板载调试与原生 JTAG 复下载、长时间压力测试留待上板。
+M11 的板级 ROM 测试走 SD 和 UART 回退路径。Flash 读取启动、SD 文件读写、FreeRTOS 和 Shell 由 [M10 外设模型](m10-offline.md) 分别覆盖。I/O 约束给同步外部数据预留 1 ns 最大延迟预算。后续 [M12 实板记录](../bringup/m12-system.md)覆盖了 SD/FAT32、FreeRTOS、Flash 冷启动、板载调试、原生 JTAG 复下载和 180 秒 Shell 压力测试。
 
 ## 约束和报告复核
 
